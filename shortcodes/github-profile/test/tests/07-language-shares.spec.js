@@ -15,7 +15,7 @@
 // whole number, values ROUNDING onto one, ordinary decimals, and a share
 // under 0.05% -- and those cases are what these assertions stand on.
 //
-// The fix formats the share once, in derive.html, rather than at each render
+// The fix formats the share once, in derive-languages.html, rather than at each render
 // site, so all three surfaces of an item carry ONE string. That is asserted
 // directly below: a fix reapplied at two of the three sites is a fix that
 // drifts the moment a fourth surface is added.

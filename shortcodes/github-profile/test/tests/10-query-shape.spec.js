@@ -175,7 +175,7 @@ for (const build of BUILDS) {
   test(`[${build.name}] the canned fixture data mirrors the request`, () => {
     // The seam serves a hand-maintained response. When the query gains or
     // loses a block the response has to follow, and nothing else notices:
-    // derive.html reads a missing block as empty and renders a smaller row
+    // the derive partials read a missing block as empty and render a smaller row
     // rather than failing.
     const {query} = JSON.parse(published(build.dir, 'data-snapshot-query'));
     for (const field of ['repositories', 'repositoriesContributedTo', 'codeContributedTo']) {
@@ -196,7 +196,7 @@ for (const build of BUILDS) {
     // the subject of a fallback arm 12-org-avatars.spec.js asserts: the
     // solo-maintainer owner carries no avatarUrl (the placeholder), and
     // NEITHER open-fixture owner in the commit list does (the
-    // fill-from-a-later-list guard in derive.html). A real response nulls
+    // fill-from-a-later-list guard in derive-rollup.html). A real response nulls
     // whole nodes rather than single scalars, so the deviations are the
     // fixture's, and this enumeration is what keeps them deliberate.
     assert.equal(

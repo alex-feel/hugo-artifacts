@@ -9,7 +9,7 @@
 // wrapping the generic organization glyph, never a broken image), and the
 // avatar="none" baseline stays image-free.
 //
-// The rollup's open-fixture row is the deliberate proof of derive.html's
+// The rollup's open-fixture row is the deliberate proof of derive-rollup.html's
 // fill-from-a-later-list guard: the canned commit list -- the FIRST list the
 // rollup grouping walks -- carries no avatarUrl on either open-fixture
 // owner, so the row can only show o/12 if a later list's occurrence filled

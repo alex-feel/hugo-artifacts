@@ -46,7 +46,7 @@ export const WORKED_IN_PAGE = 'languages-worked-in/index.html';
 
 // The fixture's fourth page: the worked-in widget after a FAILED authorship
 // request (a front-matter flag the canned-data seam reads), publishing the
-// row derive.html computes from its fallback numerators.
+// row derive-languages.html computes from its fallback numerators.
 export const AUTHORSHIP_DEGRADED_PAGE = 'languages-worked-in-degraded/index.html';
 
 const VOID_ELEMENTS = new Set([

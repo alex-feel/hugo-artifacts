@@ -342,7 +342,7 @@ The variant calls the same cached fetch and derive partials with the same argume
 
 ## Validation
 
-The module cannot build standalone -- Hugo builds require a consuming site -- so [`test/`](test/) ships a fixture site plus Node build-output assertions. The fixture is fully offline: it shadows `github-profile/fetch.html` with a canned payload, so `derive.html`, `render.html` and every section partial run for real with no network access and no `HUGO_GITHUB_TOKEN`.
+The module cannot build standalone -- Hugo builds require a consuming site -- so [`test/`](test/) ships a fixture site plus Node build-output assertions. The fixture is fully offline: it shadows `github-profile/fetch.html` with a canned payload, so the derive partials, `render.html` and every section partial run for real with no network access and no `HUGO_GITHUB_TOKEN`.
 
 It is the only suite in this repository that builds with `--minify`, and that is the point of it. The strip's separators carry their punctuation and spacing as real text inside dedicated elements so an HTML-to-text extractor reads the metrics as sentences rather than as one glued run -- and a whitespace defect in that text layer is **invisible in an unminified build**, because Hugo's minifier is what relocates and deletes the spacing. The suite therefore builds the same fixture twice, plainly and with `--minify`, and asserts the published bytes of both. Run it with Node.js 22+:
 
@@ -369,7 +369,13 @@ shortcodes/github-profile/
         fetch.html                  # Endpoint orchestration, retry loops, envelope inspection
         fetch-once.html             # Single-attempt fetch (normalized result dict)
         classify-error.html         # HTTP error -> (errorClass, waitHintSeconds, errorMessage)
-        derive.html                 # Computed metrics (rollups, recency, shares, streaks, score)
+        derive.html                 # Normalized data dict: parameters, identity, memberships, pinned, socials
+        derive-period.html          # Contribution totals, effective history, by-repository lists
+        derive-calendar.html        # Calendar, 90-day recency, streaks
+        derive-languages.html       # Language byte shares, owned stars
+        derive-rollup.html          # Per-organization rollup
+        derive-repos.html           # External repositories and organizations, contributed list
+        derive-rank.html            # Optional activity score
         render.html                 # Root element + section dispatch + degraded chip
         avatar.html                 # Shared avatar rendering: img or placeholder, fetch/hotlink; tells url-retirement about a fetched copy
         avatar-warn.html            # One deduplicated warning per failed avatar fetch

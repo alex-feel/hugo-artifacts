@@ -1,8 +1,18 @@
 {{/*
   Transforms the raw fetch result into the normalized, render-ready data
-  dict consumed by the section partials. All computed metrics live here:
-  per-organization rollups, all-time sums, 90-day recency, language byte
-  shares, streaks, and the optional transparent activity score.
+  dict consumed by the section partials. This partial normalizes the call's
+  parameters and derives the identity, tenure, follower, membership, pinned
+  and social fields itself; every computed metric comes from one partial per
+  concern:
+
+  - github-profile/derive-period.html     contribution totals, the effective
+                                          history, the by-repository lists
+  - github-profile/derive-calendar.html   calendar, 90-day recency, streaks
+  - github-profile/derive-languages.html  language byte shares, owned stars
+  - github-profile/derive-rollup.html     per-organization rollup
+  - github-profile/derive-repos.html      external repositories and
+                                          organizations, contributed list
+  - github-profile/derive-rank.html       the optional activity score
 
   Every field access on remote-derived data is guarded (missing keys skip
   their feature; numeric casts go through github-profile/to-int.html), so a
@@ -155,467 +165,52 @@
   {{- $following = partial "github-profile/to-int.html" (index . "totalCount") -}}
 {{- end -}}
 
-{{/* ---------- Contribution totals ---------- */}}
-{{- $cc := dict -}}
-{{- with index $user "contributionsCollection" -}}
-  {{- $cc = . -}}
-{{- end -}}
-
-{{- $windowTotals := dict
-  "commits" (partial "github-profile/to-int.html" (index $cc "totalCommitContributions"))
-  "issues" (partial "github-profile/to-int.html" (index $cc "totalIssueContributions"))
-  "prs" (partial "github-profile/to-int.html" (index $cc "totalPullRequestContributions"))
-  "reviews" (partial "github-profile/to-int.html" (index $cc "totalPullRequestReviewContributions"))
-  "reposCreated" (partial "github-profile/to-int.html" (index $cc "totalRepositoryContributions"))
-  "restricted" (partial "github-profile/to-int.html" (index $cc "restrictedContributionsCount"))
--}}
-
-{{- $totals := $windowTotals -}}
-{{- $historyEffective := "year" -}}
-{{- if eq $history "all" -}}
-  {{- with $raw.yearTotals -}}
-    {{/* Sum the aliased calendar-year blocks. The blocks are disjoint
-         calendar years, so plain addition yields all-time totals. */}}
-    {{- $allCommits := 0 -}}
-    {{- $allIssues := 0 -}}
-    {{- $allPrs := 0 -}}
-    {{- $allReviews := 0 -}}
-    {{- $allRepos := 0 -}}
-    {{- $allRestricted := 0 -}}
-    {{- range $alias, $block := . -}}
-      {{- if reflect.IsMap $block -}}
-        {{- $allCommits = add $allCommits (partial "github-profile/to-int.html" (index $block "totalCommitContributions")) -}}
-        {{- $allIssues = add $allIssues (partial "github-profile/to-int.html" (index $block "totalIssueContributions")) -}}
-        {{- $allPrs = add $allPrs (partial "github-profile/to-int.html" (index $block "totalPullRequestContributions")) -}}
-        {{- $allReviews = add $allReviews (partial "github-profile/to-int.html" (index $block "totalPullRequestReviewContributions")) -}}
-        {{- $allRepos = add $allRepos (partial "github-profile/to-int.html" (index $block "totalRepositoryContributions")) -}}
-        {{- $allRestricted = add $allRestricted (partial "github-profile/to-int.html" (index $block "restrictedContributionsCount")) -}}
-      {{- end -}}
-    {{- end -}}
-    {{- $totals = dict
-      "commits" $allCommits
-      "issues" $allIssues
-      "prs" $allPrs
-      "reviews" $allReviews
-      "reposCreated" $allRepos
-      "restricted" $allRestricted
-    -}}
-    {{- $historyEffective = "all" -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* ---------- Contribution calendar ---------- */}}
-{{- $calendarWeeks := slice -}}
-{{- $flatDays := slice -}}
-{{- $calendarTotal := 0 -}}
-{{- with index $cc "contributionCalendar" -}}
-  {{- $calendarTotal = partial "github-profile/to-int.html" (index . "totalContributions") -}}
-  {{- range index . "weeks" | default (slice) -}}
-    {{- $days := slice -}}
-    {{- range index . "contributionDays" | default (slice) -}}
-      {{- $day := dict
-        "date" (printf "%v" (or (index . "date") ""))
-        "count" (partial "github-profile/to-int.html" (index . "contributionCount"))
-        "level" (printf "%v" (or (index . "contributionLevel") "NONE"))
-      -}}
-      {{- $days = $days | append $day -}}
-      {{- $flatDays = $flatDays | append $day -}}
-    {{- end -}}
-    {{- $calendarWeeks = $calendarWeeks | append (dict "days" $days) -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* 90-day recency window: the trailing 90 day-cells of the calendar. */}}
-{{- $recentDays := $flatDays -}}
-{{- if gt (len $flatDays) 90 -}}
-  {{- $recentDays = last 90 $flatDays -}}
-{{- end -}}
-{{- $recentActive := 0 -}}
-{{- $recentTotal := 0 -}}
-{{- range $recentDays -}}
-  {{- if gt .count 0 -}}
-    {{- $recentActive = add $recentActive 1 -}}
-    {{- $recentTotal = add $recentTotal .count -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* ---------- Streaks (opt-in) ---------- */}}
-{{- $streakCurrent := -1 -}}
-{{- $streakLongest := -1 -}}
-{{- if and $showStreak (gt (len $flatDays) 0) -}}
-  {{/* Current streak: consecutive contribution days ending today, or ending
-       yesterday when today has no contribution yet (the
-       github-readme-streak-stats definition). */}}
-  {{- $streakCurrent = 0 -}}
-  {{- range $i, $day := collections.Reverse $flatDays -}}
-    {{- if gt $day.count 0 -}}
-      {{- $streakCurrent = add $streakCurrent 1 -}}
-    {{- else if eq $i 0 -}}
-      {{/* Today without a contribution does not reset the streak. */}}
-    {{- else -}}
-      {{- break -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $streakLongest = 0 -}}
-  {{- $run := 0 -}}
-  {{- range $flatDays -}}
-    {{- if gt .count 0 -}}
-      {{- $run = add $run 1 -}}
-      {{- if gt $run $streakLongest -}}
-        {{- $streakLongest = $run -}}
-      {{- end -}}
-    {{- else -}}
-      {{- $run = 0 -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* ---------- Language byte shares ---------- */}}
-{{/* The set of repositories this row measures is the languageScope
-     parameter's whole job, and the reason it exists is that the two answers
-     are not close to each other.
-
-     A repository's language byte counts describe the REPOSITORY, not any one
-     person's share of it. Over repositories the person owns, that is a fair
-     approximation of what they wrote. Over repositories they merely touched
-     it is not, and the error is not small: on a real profile, 90.5% of the
-     charted bytes came from repositories the person had never committed to,
-     and the row published 20.7% Go for someone who has never written a line
-     of it -- 22 MB of it arriving from ONE repository they had filed an
-     issue on. The more useful someone is in other people's projects, the
-     less their own chart is about them, and nothing in the output hinted at
-     it.
-
-     So "owned" is the default, and it is what the section's "by code volume"
-     label claims: whole-repository bytes, whole weight, over the person's
-     own non-fork repositories. "worked-in" widens the set to repositories
-     the person has actually written code in -- codeContributedTo, which the
-     query narrows to COMMIT and PULL_REQUEST, so an issue-only or
-     review-only repository is absent from it entirely -- and the section
-     relabels itself to say which set is in play.
-
-     Narrowing WHICH repositories enter the sum does not bound their WEIGHT,
-     and repository-sized weight is the distortion: a 23 MB Go project
-     entered by three unmerged pull requests once published a 64% Go row for
-     someone who had never written Go. So every contributed repository's
-     bytes are scaled by an authorship ratio f = min(mine/all, 1), where
-     "all" is the default branch's total commit count (fetched in the
-     snapshot) and "mine" is the person's own commits on it (the authorship
-     query, matched by the account's global node ID). GraphQL still exposes
-     no per-LANGUAGE authorship -- this is a per-REPOSITORY ratio, the
-     closest purchasable stand-in -- and it measures the default branch, so
-     an unmerged pull request enrolls a repository but weighs zero until it
-     lands, exactly as the byte counts it scales describe only landed code.
-
-     Two caveats are part of the design rather than discovered later. The
-     history author filter matches only commits whose author email is linked
-     to the account, so squash reattribution or an unlinked email undercounts
-     "mine"; and when the authorship query degrades, the numerator falls
-     back to the snapshot's contribution-window commit count for that
-     repository (the same unit, a rolling year instead of all time). A
-     repository with no usable ratio at all -- no denominator, or no
-     numerator from either source -- is EXCLUDED from the row, the same
-     skip-not-guess treatment restricted repositories get, because summing it
-     unweighted would republish the distortion this ratio exists to remove.
-     Owned repositories keep weight 1: ownership is the documented basis of
-     the "by code volume" claim, and scaling it would change every consumer's
-     default row on an undercount-prone signal. */}}
-{{- $langBytes := dict -}}
-{{- $ownedNodes := slice -}}
-{{- $ownedStars := 0 -}}
-{{- with index $user "repositories" -}}
-  {{- $ownedNodes = index . "nodes" | default (slice) -}}
-{{- end -}}
-{{- $contribNodes := slice -}}
-{{- $externalRepos := 0 -}}
-{{- with index $user "repositoriesContributedTo" -}}
-  {{- $externalRepos = partial "github-profile/to-int.html" (index . "totalCount") -}}
-  {{- $contribNodes = index . "nodes" | default (slice) -}}
-{{- end -}}
-{{- $codeNodes := slice -}}
-{{- with index $user "codeContributedTo" -}}
-  {{- $codeNodes = index . "nodes" | default (slice) -}}
-{{- end -}}
-{{/* Connection node lists ([Repository], [Organization], [PinnableItem],
-     [SocialAccount]) have NULLABLE items in the schema, and GitHub nulls
-     individual nodes the token cannot see (organization policy or SAML
-     restrictions). Indexing a nil entry yields an empty value rather than
-     erroring, so an unguarded range does not fail the build -- it appends
-     a phantom entry whose every field is empty, which renders as an
-     organization chip with no label pointing at the bare profile root, or
-     a social link with an empty href. Every range over a raw node list
-     therefore skips non-map items. The languages EDGE list needs no such
-     guard: a null edge yields size 0 and an empty name, which the
-     existing name-and-size filter below already drops. */}}
-{{- range $ownedNodes -}}
-  {{- if reflect.IsMap . -}}
-    {{- with index . "languages" -}}
-      {{- range index . "edges" | default (slice) -}}
-        {{- $size := partial "github-profile/to-int.html" (index . "size") -}}
-        {{- $langName := "" -}}
-        {{- with index . "node" -}}
-          {{- $langName = printf "%v" (or (index . "name") "") -}}
-        {{- end -}}
-        {{- if and $langName (gt $size 0) -}}
-          {{- $langBytes = merge $langBytes (dict $langName (add (index $langBytes $langName | default 0) $size)) -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- if eq $languageScope "worked-in" -}}
-  {{/* Contribution-window commit counts, keyed by repository: the fallback
-       numerator when the authorship query degraded or nulled a repository.
-       The list itself can be absent -- an organization policy withholds the
-       whole byRepo block -- and absence is not an empty measurement: with no
-       list there is no fallback numerator, and a repository the authorship
-       map also misses is excluded below rather than guessed at. A repository
-       missing FROM a present list measurably had zero commit contributions
-       in the window -- a usable zero -- UNLESS the list sits at the API's
-       100-repository ceiling, where absence can mean truncation instead of
-       zero; a repository missing from a full list is therefore excluded
-       rather than zeroed, because a truncated-out repository is exactly the
-       kind whose genuine authorship a guessed zero would erase. */}}
-  {{- $windowCommitList := index $cc "commitContributionsByRepository" -}}
-  {{- $hasWindowCommits := reflect.IsSlice $windowCommitList -}}
-  {{- $windowCommits := dict -}}
-  {{- if $hasWindowCommits -}}
-    {{- range $windowCommitList -}}
-      {{- if reflect.IsMap . -}}
-        {{- $repoName := "" -}}
-        {{- with index . "repository" -}}
-          {{- $repoName = printf "%v" (or (index . "nameWithOwner") "") -}}
-        {{- end -}}
-        {{- $count := 0 -}}
-        {{- with index . "contributions" -}}
-          {{- $count = partial "github-profile/to-int.html" (index . "totalCount") -}}
-        {{- end -}}
-        {{- if $repoName -}}
-          {{- $windowCommits = merge $windowCommits (dict $repoName $count) -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $authorship := dict -}}
-  {{- with index $raw "authorship" -}}
-    {{- $authorship = . -}}
-  {{- end -}}
-  {{- $authorshipOk := eq (printf "%v" (index $raw "authorshipOk")) "true" -}}
-  {{- range $codeNodes -}}
-    {{- if reflect.IsMap . -}}
-      {{- $repoName := printf "%v" (or (index . "nameWithOwner") "") -}}
-      {{- $allCommits := 0 -}}
-      {{- with index . "defaultBranchRef" -}}
-        {{- with index . "target" -}}
-          {{- with index . "all" -}}
-            {{- $allCommits = partial "github-profile/to-int.html" (index . "totalCount") -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-      {{/* isset rather than with, because a resolved "mine" of 0 is a real
-           measurement (unmerged pull requests enroll a repository whose
-           default branch carries none of the person's commits) and with
-           would misread it as absent. */}}
-      {{- $mine := -1 -}}
-      {{- if and $authorshipOk (isset $authorship $repoName) -}}
-        {{- $mine = partial "github-profile/to-int.html" (index $authorship $repoName) -}}
-      {{- else if and $repoName $hasWindowCommits -}}
-        {{- if isset $windowCommits $repoName -}}
-          {{- $mine = index $windowCommits $repoName -}}
-        {{- else if lt (len $windowCommitList) 100 -}}
-          {{- $mine = 0 -}}
-        {{- end -}}
-      {{- end -}}
-      {{- if and (gt $allCommits 0) (ge $mine 0) -}}
-        {{/* min caps the ratio at 1: the numerator and denominator are
-             measured by different mechanisms over different windows, so a
-             default-branch change, rewritten history, or squash-merge
-             reattribution can leave a window count above the branch's
-             current total without either number being wrong. */}}
-        {{- $f := math.Min 1.0 (math.Div (float $mine) (float $allCommits)) -}}
-        {{- with index . "languages" -}}
-          {{- range index . "edges" | default (slice) -}}
-            {{- $size := partial "github-profile/to-int.html" (index . "size") -}}
-            {{- $langName := "" -}}
-            {{- with index . "node" -}}
-              {{- $langName = printf "%v" (or (index . "name") "") -}}
-            {{- end -}}
-            {{- $weighted := int (math.Round (math.Mul (float $size) $f)) -}}
-            {{- if and $langName (gt $weighted 0) -}}
-              {{- $langBytes = merge $langBytes (dict $langName (add (index $langBytes $langName | default 0) $weighted)) -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- range $ownedNodes -}}
-  {{- if reflect.IsMap . -}}
-    {{- $ownedStars = add $ownedStars (partial "github-profile/to-int.html" (index . "stargazerCount")) -}}
-  {{- end -}}
-{{- end -}}
-{{- $langTotal := 0 -}}
-{{- range $name, $bytes := $langBytes -}}
-  {{- $langTotal = add $langTotal $bytes -}}
-{{- end -}}
-{{- $languages := slice -}}
-{{- if gt $langTotal 0 -}}
-  {{- range $name, $bytes := $langBytes -}}
-    {{/* Share rounded to one decimal place and RENDERED here, once, as a
-         string that carries that decimal whatever the value. A float prints
-         its shortest form, so a share landing on a whole number came out as
-         "1" beside its neighbors' "1.1" and "0.7": invisible to a reader,
-         an exception to the format for anything parsing the row as
-         homogeneous.
-
-         Formatting where the number is DERIVED rather than at each render
-         site is what makes that unrepeatable. One string serves the visible
-         text, the data-pct attribute and the --github-profile-lang-share
-         custom property, so the three can never disagree, and a surface
-         added later inherits the format instead of having to remember it.
-
-         printf and deliberately not lang.FormatPercent: the same string
-         reaches CSS and a data attribute, where a locale's comma decimal
-         separator is invalid in one and unparseable in the other. Exact
-         bytes stay in `bytes` for any consumer that computes rather than
-         displays.
-
-         A share below 0.05% renders "0.0" and the language KEEPS its entry.
-         The row is a measurement, and dropping a measured language because
-         its rounded share reads oddly would quietly curate it; the entry's
-         presence is itself the signal, and a site that would rather hide
-         those can select them exactly -- which only a uniform format makes
-         possible. */}}
-    {{- $pct := printf "%.1f" (math.Div (math.Round (math.Mul (math.Div (float $bytes) (float $langTotal)) 1000)) 10) -}}
-    {{- $languages = $languages | append (dict "name" $name "pct" $pct "bytes" $bytes) -}}
-  {{- end -}}
-  {{- $languages = sort $languages "bytes" "desc" -}}
-  {{- if gt (len $languages) 8 -}}
-    {{- $languages = first 8 $languages -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* ---------- Per-organization rollup ---------- */}}
-{{/* Groups the four *ContributionsByRepository lists by repository owner,
-     excluding the person's own account, yielding {commits, issues, prs,
-     reviews, avatarUrl} per organization or external user -- the composite
-     GitHub itself never presents. Scoped to the snapshot's rolling-year
-     window and to the API's top-100-repositories-per-type ceiling.
-
-     Under orgRollupOwners "organizations" only Organization-typed owners
-     enter the grouping at all -- an owner node that resolved without its
-     __typename is dropped too, because the filter keeps only what it can
-     prove -- so orgRollupTotal, the cap, and the remainder note all count
-     only kept owners. */}}
-{{- $roll := dict -}}
-{{- $rollSources := slice
-  (dict "field" "commitContributionsByRepository" "key" "commits")
-  (dict "field" "issueContributionsByRepository" "key" "issues")
-  (dict "field" "pullRequestContributionsByRepository" "key" "prs")
-  (dict "field" "pullRequestReviewContributionsByRepository" "key" "reviews")
--}}
-{{- range $src := $rollSources -}}
-  {{- range index $cc $src.field | default (slice) -}}
-    {{- $ownerLogin := "" -}}
-    {{- $ownerType := "" -}}
-    {{- $ownerAvatar := "" -}}
-    {{- with index . "repository" -}}
-      {{- with index . "owner" -}}
-        {{- $ownerLogin = printf "%v" (or (index . "login") "") -}}
-        {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
-        {{- $ownerAvatar = printf "%v" (or (index . "avatarUrl") "") -}}
-      {{- end -}}
-    {{- end -}}
-    {{- $count := 0 -}}
-    {{- with index . "contributions" -}}
-      {{- $count = partial "github-profile/to-int.html" (index . "totalCount") -}}
-    {{- end -}}
-    {{- if and $ownerLogin (ne $ownerLogin $login) (gt $count 0) (or (ne $orgRollupOwners "organizations") (eq $ownerType "Organization")) -}}
-      {{- $entry := dict "login" $ownerLogin "type" $ownerType "avatarUrl" "" "commits" 0 "issues" 0 "prs" 0 "reviews" 0 "total" 0 -}}
-      {{- with index $roll $ownerLogin -}}
-        {{- $entry = . -}}
-      {{- end -}}
-      {{/* The same owner appears in up to four lists carrying one avatarUrl,
-           so the first non-empty occurrence wins; the guard only matters for
-           a node shape where the owner block resolved without the scalar. */}}
-      {{- if and $ownerAvatar (not (index $entry "avatarUrl")) -}}
-        {{- $entry = merge $entry (dict "avatarUrl" $ownerAvatar) -}}
-      {{- end -}}
-      {{- $entry = merge $entry (dict
-        $src.key (add (index $entry $src.key) $count)
-        "total" (add (index $entry "total") $count)
-      ) -}}
-      {{- $roll = merge $roll (dict $ownerLogin $entry) -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- $orgRollup := slice -}}
-{{- range $ownerLogin, $entry := $roll -}}
-  {{- $orgRollup = $orgRollup | append $entry -}}
-{{- end -}}
-{{- $orgRollup = sort $orgRollup "total" "desc" -}}
-{{/* The pre-cap owner count leaves this partial beside the capped list, so
-     the renderer can say how many rows the cap cut instead of truncating
-     silently. */}}
-{{- $orgRollupTotal := len $orgRollup -}}
-{{- if and (gt $orgRollupLimit 0) (gt $orgRollupTotal $orgRollupLimit) -}}
-  {{- $orgRollup = first $orgRollupLimit $orgRollup -}}
-{{- end -}}
-
-{{/* ---------- Externally contributed repositories ---------- */}}
-{{- $contributed := slice -}}
-{{- $externalOrgSeen := dict -}}
-{{- $externalOrgs := 0 -}}
-{{- range $contribNodes -}}
-  {{- if reflect.IsMap . -}}
-  {{- $ownerLogin := "" -}}
-  {{- $ownerType := "" -}}
-  {{- with index . "owner" -}}
-    {{- $ownerLogin = printf "%v" (or (index . "login") "") -}}
-    {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
-  {{- end -}}
-  {{- if and (eq $ownerType "Organization") $ownerLogin (not (index $externalOrgSeen $ownerLogin)) -}}
-    {{- $externalOrgSeen = merge $externalOrgSeen (dict $ownerLogin true) -}}
-    {{- $externalOrgs = add $externalOrgs 1 -}}
-  {{- end -}}
-  {{- $langName := "" -}}
-  {{- with index . "primaryLanguage" -}}
-    {{- $langName = printf "%v" (or (index . "name") "") -}}
-  {{- end -}}
-  {{- $contributed = $contributed | append (dict
-    "nameWithOwner" (printf "%v" (or (index . "nameWithOwner") ""))
-    "description" (or (index . "description") "")
-    "url" (or (index . "url") "")
-    "stars" (partial "github-profile/to-int.html" (index . "stargazerCount"))
-    "language" $langName
-    "ownerLogin" $ownerLogin
-    "ownerType" $ownerType
-  ) -}}
-  {{- end -}}
-{{- end -}}
-{{- $contributed = sort $contributed "stars" "desc" -}}
-{{/* No pre-cap count is kept here: the connection's own totalCount
-     ($externalRepos) is the honest total for this list, and it also covers
-     what the API withheld past its 100-node ceiling, which a length taken
-     after the fetch cannot see. */}}
-{{- if and (gt $contributedLimit 0) (gt (len $contributed) $contributedLimit) -}}
-  {{- $contributed = first $contributedLimit $contributed -}}
-{{- end -}}
+{{/* ---------- Computed metrics ---------- */}}
+{{- $period := partial "github-profile/derive-period.html" (dict
+  "raw" $raw
+  "history" $history
+) -}}
+{{- $totals := $period.totals -}}
+{{- $historyEffective := $period.historyEffective -}}
+{{- $calendar := partial "github-profile/derive-calendar.html" (dict
+  "raw" $raw
+  "showStreak" $showStreak
+) -}}
+{{- $langs := partial "github-profile/derive-languages.html" (dict
+  "raw" $raw
+  "lists" $period.lists
+  "languageScope" $languageScope
+) -}}
+{{- $ownedStars := $langs.ownedStars -}}
+{{- $rollup := partial "github-profile/derive-rollup.html" (dict
+  "lists" $period.lists
+  "login" $login
+  "orgRollupOwners" $orgRollupOwners
+  "orgRollupLimit" $orgRollupLimit
+) -}}
+{{- $repos := partial "github-profile/derive-repos.html" (dict
+  "raw" $raw
+  "contributedLimit" $contributedLimit
+) -}}
 
 {{/* ---------- Public organization memberships ---------- */}}
+{{/* Every range over a raw node list below skips non-map items: GitHub nulls
+     the nodes the token cannot see (organization policy or SAML
+     restrictions), and a nil entry would otherwise append an entry whose
+     every field is empty -- an organization chip with no label pointing at
+     the bare profile root, or a social link with an empty href. */}}
 {{- $orgs := slice -}}
 {{- $orgsTotal := 0 -}}
 {{- with index $user "organizations" -}}
   {{- $orgsTotal = partial "github-profile/to-int.html" (index . "totalCount") -}}
   {{- range index . "nodes" | default (slice) -}}
     {{- if reflect.IsMap . -}}
-    {{- $orgs = $orgs | append (dict
-      "login" (printf "%v" (or (index . "login") ""))
-      "name" (or (index . "name") "")
-      "url" (or (index . "url") "")
-      "avatarUrl" (or (index . "avatarUrl") "")
-    ) -}}
+      {{- $orgs = $orgs | append (dict
+        "login" (printf "%v" (or (index . "login") ""))
+        "name" (or (index . "name") "")
+        "url" (or (index . "url") "")
+        "avatarUrl" (or (index . "avatarUrl") "")
+      ) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -646,68 +241,28 @@
 {{- with index $user "socialAccounts" -}}
   {{- range index . "nodes" | default (slice) -}}
     {{- if reflect.IsMap . -}}
-    {{- $account := dict
-      "provider" (printf "%v" (or (index . "provider") ""))
-      "displayName" (or (index . "displayName") "")
-      "url" (or (index . "url") "")
-    -}}
-    {{- if eq $account.provider "LINKEDIN" -}}
-      {{- $socialsLinkedIn = $socialsLinkedIn | append $account -}}
-    {{- else -}}
-      {{- $socialsRest = $socialsRest | append $account -}}
-    {{- end -}}
+      {{- $account := dict
+        "provider" (printf "%v" (or (index . "provider") ""))
+        "displayName" (or (index . "displayName") "")
+        "url" (or (index . "url") "")
+      -}}
+      {{- if eq $account.provider "LINKEDIN" -}}
+        {{- $socialsLinkedIn = $socialsLinkedIn | append $account -}}
+      {{- else -}}
+        {{- $socialsRest = $socialsRest | append $account -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $socials := $socialsLinkedIn | append $socialsRest -}}
 
-{{/* ---------- Activity score (opt-in) ---------- */}}
-{{/* The github-readme-stats formula, computed transparently: commits, PRs,
-     issues, and reviews go through the exponential CDF 1 - 2^(-x/median);
-     stars and followers through the log-normal approximation x/(x+median).
-     Weights 2/3/1/1/4/1; medians 250 (1000 for all-time commits), 50, 25,
-     2, 50, 10. The score is a percentile where LOWER is better, mapped to
-     levels S through C. */}}
-{{- $rankLevel := "" -}}
-{{- $rankPercentile := 0.0 -}}
-{{- if $showRank -}}
-  {{- $commitsMedian := 250.0 -}}
-  {{- if eq $historyEffective "all" -}}
-    {{- $commitsMedian = 1000.0 -}}
-  {{- end -}}
-  {{- $eCommits := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.commits) $commitsMedian))) -}}
-  {{- $ePrs := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.prs) 50.0))) -}}
-  {{- $eIssues := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.issues) 25.0))) -}}
-  {{- $eReviews := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.reviews) 2.0))) -}}
-  {{- $lStars := math.Div (math.Div (float $ownedStars) 50.0) (add 1 (math.Div (float $ownedStars) 50.0)) -}}
-  {{- $lFollowers := math.Div (math.Div (float $followers) 10.0) (add 1 (math.Div (float $followers) 10.0)) -}}
-  {{- $weighted := add (math.Mul 2 $eCommits) (math.Mul 3 $ePrs) (math.Mul 1 $eIssues) (math.Mul 1 $eReviews) (math.Mul 4 $lStars) (math.Mul 1 $lFollowers) -}}
-  {{- $rankScore := math.Sub 1 (math.Div $weighted 12.0) -}}
-  {{- $rankPercentile = math.Div (math.Round (math.Mul $rankScore 1000)) 10 -}}
-  {{- $thresholds := slice 1.0 12.5 25.0 37.5 50.0 62.5 75.0 87.5 100.0 -}}
-  {{- $levels := slice "S" "A+" "A" "A-" "B+" "B" "B-" "C+" "C" -}}
-  {{- $rankLevel = "C" -}}
-  {{- $assigned := false -}}
-  {{- range $i, $t := $thresholds -}}
-    {{- if and (not $assigned) (le $rankPercentile $t) -}}
-      {{- $rankLevel = index $levels $i -}}
-      {{- $assigned = true -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* The percentile leaves this partial RENDERED to one decimal place, for the
-     same reason the language share does: the arithmetic above is the
-     identical round-to-one-decimal idiom, and a float prints its shortest
-     form, so a percentile landing on a whole number published
-     data-rank-percentile="8" where every other profile publishes "7.4". One
-     profile carries one percentile, so nothing looks wrong on the page; the
-     inconsistency is across the pages and sites a consumer compares, which
-     is exactly where a machine-readable attribute is read. The FLOAT is what
-     the threshold loop above compares against, so the conversion belongs
-     here -- the boundary between the computation and the record this partial
-     returns. */}}
-{{- $rankPercentileText := printf "%.1f" $rankPercentile -}}
+{{- $rank := partial "github-profile/derive-rank.html" (dict
+  "totals" $totals
+  "ownedStars" $ownedStars
+  "followers" $followers
+  "historyEffective" $historyEffective
+  "showRank" $showRank
+) -}}
 
 {{- $data = merge $data (dict
   "login" $login
@@ -718,25 +273,25 @@
   "following" $following
   "totals" $totals
   "historyEffective" $historyEffective
-  "calendarWeeks" $calendarWeeks
-  "calendarTotal" $calendarTotal
-  "recentActive" $recentActive
-  "recentTotal" $recentTotal
-  "streakCurrent" $streakCurrent
-  "streakLongest" $streakLongest
-  "languages" $languages
-  "orgRollup" $orgRollup
-  "orgRollupTotal" $orgRollupTotal
-  "contributed" $contributed
-  "externalRepos" $externalRepos
-  "externalOrgs" $externalOrgs
+  "calendarWeeks" $calendar.calendarWeeks
+  "calendarTotal" $calendar.calendarTotal
+  "recentActive" $calendar.recentActive
+  "recentTotal" $calendar.recentTotal
+  "streakCurrent" $calendar.streakCurrent
+  "streakLongest" $calendar.streakLongest
+  "languages" $langs.languages
+  "orgRollup" $rollup.orgRollup
+  "orgRollupTotal" $rollup.orgRollupTotal
+  "contributed" $repos.contributed
+  "externalRepos" $repos.externalRepos
+  "externalOrgs" $repos.externalOrgs
   "orgs" $orgs
   "orgsTotal" $orgsTotal
   "ownedStars" $ownedStars
   "pinned" $pinned
   "socials" $socials
-  "rankLevel" $rankLevel
-  "rankPercentile" $rankPercentileText
+  "rankLevel" $rank.rankLevel
+  "rankPercentile" $rank.rankPercentile
 ) -}}
 
 {{- else -}}

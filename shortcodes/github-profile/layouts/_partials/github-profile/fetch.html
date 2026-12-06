@@ -28,7 +28,7 @@
      own default-branch commit count (the authorship ratio's numerator; the
      denominator travels in the snapshot). The repository list is only known
      from the snapshot, which is why this cannot be folded into request 1.
-     Degrades independently: derive.html then weights the contributed
+     Degrades independently: derive-languages.html then weights the contributed
      repositories by the snapshot's contribution-window commit counts
      instead, so a failure here never publishes an unweighted row.
 
@@ -82,7 +82,7 @@
                            own default-branch commit count, one entry per
                            contributed repository that resolved. A
                            repository the response nulled is absent, and
-                           derive.html falls back per repository.
+                           derive-languages.html falls back per repository.
 */}}
 
 {{- $user := .user -}}
@@ -516,7 +516,7 @@
            even across a skipped invalid entry. A nulled block (renamed or
            restricted repository) leaves its repository out of the map, and a
            count that fails the int cast does the same -- absence means "no
-           usable numerator here", which derive.html answers with its
+           usable numerator here", which derive-languages.html answers with its
            per-repository fallback, while a resolved count of 0 is a real
            measurement and MUST survive the decode.
 

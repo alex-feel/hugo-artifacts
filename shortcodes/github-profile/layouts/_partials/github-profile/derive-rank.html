@@ -1,0 +1,68 @@
+{{/*
+  The opt-in activity score.
+
+  Context expectations:
+  - .totals (dict)       The totals from github-profile/derive-period.html;
+                         reads commits, prs, issues and reviews.
+  - .ownedStars (int)    Stars summed over the owned repositories.
+  - .followers (int)     The follower count.
+  - .historyEffective (string) "year" or "all"; selects the commit median.
+  - .showRank (bool)     Whether to compute the score at all.
+
+  Returns a dict:
+  - rankLevel (string)   S, A+, A, A-, B+, B, B-, C+ or C; "" when the score
+                         is off.
+  - rankPercentile (string) The percentile rendered to one decimal place;
+                         "0.0" when the score is off.
+*/}}
+
+{{- $totals := .totals -}}
+{{- $ownedStars := .ownedStars -}}
+{{- $followers := .followers -}}
+
+{{/* The github-readme-stats formula, computed transparently: commits, PRs,
+     issues, and reviews go through the exponential CDF 1 - 2^(-x/median);
+     stars and followers through the log-normal approximation x/(x+median).
+     Weights 2/3/1/1/4/1; medians 250 (1000 for all-time commits), 50, 25,
+     2, 50, 10. The score is a percentile where LOWER is better, mapped to
+     levels S through C. */}}
+{{- $rankLevel := "" -}}
+{{- $rankPercentile := 0.0 -}}
+{{- if .showRank -}}
+  {{- $commitsMedian := 250.0 -}}
+  {{- if eq .historyEffective "all" -}}
+    {{- $commitsMedian = 1000.0 -}}
+  {{- end -}}
+  {{- $eCommits := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.commits) $commitsMedian))) -}}
+  {{- $ePrs := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.prs) 50.0))) -}}
+  {{- $eIssues := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.issues) 25.0))) -}}
+  {{- $eReviews := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.reviews) 2.0))) -}}
+  {{- $lStars := math.Div (math.Div (float $ownedStars) 50.0) (add 1 (math.Div (float $ownedStars) 50.0)) -}}
+  {{- $lFollowers := math.Div (math.Div (float $followers) 10.0) (add 1 (math.Div (float $followers) 10.0)) -}}
+  {{- $weighted := add (math.Mul 2 $eCommits) (math.Mul 3 $ePrs) (math.Mul 1 $eIssues) (math.Mul 1 $eReviews) (math.Mul 4 $lStars) (math.Mul 1 $lFollowers) -}}
+  {{- $rankScore := math.Sub 1 (math.Div $weighted 12.0) -}}
+  {{- $rankPercentile = math.Div (math.Round (math.Mul $rankScore 1000)) 10 -}}
+  {{- $thresholds := slice 1.0 12.5 25.0 37.5 50.0 62.5 75.0 87.5 100.0 -}}
+  {{- $levels := slice "S" "A+" "A" "A-" "B+" "B" "B-" "C+" "C" -}}
+  {{- $rankLevel = "C" -}}
+  {{- $assigned := false -}}
+  {{- range $i, $t := $thresholds -}}
+    {{- if and (not $assigned) (le $rankPercentile $t) -}}
+      {{- $rankLevel = index $levels $i -}}
+      {{- $assigned = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* The percentile leaves this partial RENDERED to one decimal place, for the
+     same reason the language share does: the arithmetic above is the
+     identical round-to-one-decimal idiom, and a float prints its shortest
+     form, so a percentile landing on a whole number published
+     data-rank-percentile="8" where every other profile publishes "7.4". One
+     profile carries one percentile, so nothing looks wrong on the page; the
+     inconsistency is across the pages and sites a consumer compares, which
+     is exactly where a machine-readable attribute is read. The FLOAT is what
+     the threshold loop above compares against, so the conversion belongs
+     here -- the boundary between the computation and the record this partial
+     returns. */}}
+{{- return (dict "rankLevel" $rankLevel "rankPercentile" (printf "%.1f" $rankPercentile)) -}}

@@ -46,13 +46,13 @@
   github_profile_fixture_authorship_fail = true makes it report
   authorshipOk false with an empty map, which is exactly the shape the
   module partial returns after its authorship retries are exhausted. That
-  lets a dedicated fixture page prove derive.html's fallback to the
+  lets a dedicated fixture page prove derive-languages.html's fallback to the
   contribution-window commit counts without a second canned snapshot.
 
   Go templates have no nil literal, so the two "or nil" fields of the real
-  contract are represented by falsy values of the right shape: derive.html
-  reads yearTotals through `with` and reads user only under apiOk, so a false
-  and an empty dict behave exactly as the real partial's nils do.
+  contract are represented by falsy values of the right shape: the derive
+  partials read yearTotals through `with` and read user only under apiOk, so
+  a false and an empty dict behave exactly as the real partial's nils do.
 
   A shortcode call asking for any login other than the canned ones degrades
   with degradedReason "not-found", which is how a spec exercises the module's

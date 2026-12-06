@@ -1,0 +1,85 @@
+{{/*
+  The contribution totals the headline and the activity score read, and the
+  four by-repository lists the rollup and the language row group.
+
+  Context expectations:
+  - .raw (dict)          Return value of github-profile/fetch.html. Reads
+                         .raw.user.contributionsCollection (the snapshot's
+                         contribution window) and .raw.yearTotals (the
+                         per-year blocks, present only under history "all").
+  - .history (string)    "year" or "all", as the shortcode received it.
+
+  Returns a dict:
+  - totals (dict)        commits, issues, prs, reviews, reposCreated and
+                         restricted, each an int: the snapshot window's
+                         totals, or under history "all" the sum of every
+                         per-year block when those blocks resolved.
+  - historyEffective (string) "all" when the per-year sum produced the
+                         totals, otherwise "year" -- which is also what a
+                         history "all" request reports when its per-year
+                         blocks did not resolve.
+  - lists (dict)         The snapshot window's four by-repository lists,
+                         keyed commit, issue, pr and review, each exactly as
+                         the response carried it: a slice, or nil when the
+                         response withheld it. Absence is kept distinct from
+                         an empty list, because the worked-in language row
+                         reads the two differently.
+*/}}
+
+{{- $user := .raw.user -}}
+{{- $cc := dict -}}
+{{- with index $user "contributionsCollection" -}}
+  {{- $cc = . -}}
+{{- end -}}
+
+{{- $windowTotals := dict
+  "commits" (partial "github-profile/to-int.html" (index $cc "totalCommitContributions"))
+  "issues" (partial "github-profile/to-int.html" (index $cc "totalIssueContributions"))
+  "prs" (partial "github-profile/to-int.html" (index $cc "totalPullRequestContributions"))
+  "reviews" (partial "github-profile/to-int.html" (index $cc "totalPullRequestReviewContributions"))
+  "reposCreated" (partial "github-profile/to-int.html" (index $cc "totalRepositoryContributions"))
+  "restricted" (partial "github-profile/to-int.html" (index $cc "restrictedContributionsCount"))
+-}}
+
+{{- $totals := $windowTotals -}}
+{{- $historyEffective := "year" -}}
+{{- if eq .history "all" -}}
+  {{- with .raw.yearTotals -}}
+    {{/* Sum the aliased calendar-year blocks. The blocks are disjoint
+         calendar years, so plain addition yields all-time totals. */}}
+    {{- $allCommits := 0 -}}
+    {{- $allIssues := 0 -}}
+    {{- $allPrs := 0 -}}
+    {{- $allReviews := 0 -}}
+    {{- $allRepos := 0 -}}
+    {{- $allRestricted := 0 -}}
+    {{- range $alias, $block := . -}}
+      {{- if reflect.IsMap $block -}}
+        {{- $allCommits = add $allCommits (partial "github-profile/to-int.html" (index $block "totalCommitContributions")) -}}
+        {{- $allIssues = add $allIssues (partial "github-profile/to-int.html" (index $block "totalIssueContributions")) -}}
+        {{- $allPrs = add $allPrs (partial "github-profile/to-int.html" (index $block "totalPullRequestContributions")) -}}
+        {{- $allReviews = add $allReviews (partial "github-profile/to-int.html" (index $block "totalPullRequestReviewContributions")) -}}
+        {{- $allRepos = add $allRepos (partial "github-profile/to-int.html" (index $block "totalRepositoryContributions")) -}}
+        {{- $allRestricted = add $allRestricted (partial "github-profile/to-int.html" (index $block "restrictedContributionsCount")) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $totals = dict
+      "commits" $allCommits
+      "issues" $allIssues
+      "prs" $allPrs
+      "reviews" $allReviews
+      "reposCreated" $allRepos
+      "restricted" $allRestricted
+    -}}
+    {{- $historyEffective = "all" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $lists := dict
+  "commit" (index $cc "commitContributionsByRepository")
+  "issue" (index $cc "issueContributionsByRepository")
+  "pr" (index $cc "pullRequestContributionsByRepository")
+  "review" (index $cc "pullRequestReviewContributionsByRepository")
+-}}
+
+{{- return (dict "totals" $totals "historyEffective" $historyEffective "lists" $lists) -}}
