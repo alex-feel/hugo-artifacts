@@ -9,9 +9,11 @@
   count by anyone over the period (history(first: 1, since, until), or up to
   the build day under history "all"). Ten repositories per request.
 
-  Any request that fails after its retries, or that comes back with an entry
-  GitHub withheld, leaves the row without a complete weighting, so the row is
-  omitted: the request warns once and no further request is sent.
+  Any request that fails after its retries, that GitHub refuses as a whole
+  (an answer with no data object, as when the GraphQL rate limit is spent),
+  or that comes back with an entry GitHub withheld, leaves the row without a
+  complete weighting, so the row is omitted: the request warns once and no
+  further request is sent.
 
   Context expectations:
   - .members (slice)     "owner/name" strings, in order.
@@ -46,7 +48,7 @@
     "token" $ctx.token
     "tokenFp" $ctx.tokenFp
   ) -}}
-  {{- if $res.ok -}}
+  {{- if $res.answered -}}
     {{- $nulled := slice -}}
     {{- range $i, $repo := $batch.items -}}
       {{- $alias := index $res.data (printf "c%d" $i) -}}

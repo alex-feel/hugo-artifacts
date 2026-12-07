@@ -64,6 +64,12 @@
     first aliased block null and one NOT_FOUND error naming it, the shape
     GitHub returns for an entry it will not resolve inside an answered
     request.
+  - github_profile_fixture_refuse: that request answers HTTP 200 with no data
+    object and one RATE_LIMIT error, the body GitHub returns when the GraphQL
+    rate limit is spent (recorded on the wire as
+    {"errors":[{"type":"RATE_LIMIT","code":"graphql_rate_limit","message":
+    "API rate limit already exceeded for user ID <id>."}]}): a refusal of the
+    whole request, which nothing in it was executed for.
   - github_profile_fixture_forbid (a list): a request whose operation name or
     "<operation>:<after>" key is listed raises errorf, so a page proves that
     the module never sends it.
@@ -278,6 +284,20 @@
     "errorClass" $cls.errorClass
     "errorMessage" $cls.errorMessage
     "waitHintSeconds" $cls.waitHintSeconds
+  -}}
+{{- else if eq (printf "%v" (page.Params.github_profile_fixture_refuse | default "")) $request -}}
+  {{- $result = dict
+    "ok" true
+    "value" (dict "errors" (slice (dict
+      "type" "RATE_LIMIT"
+      "code" "graphql_rate_limit"
+      "message" "API rate limit already exceeded for user ID 1."
+    )))
+    "statusCode" 200
+    "headers" (dict)
+    "errorClass" ""
+    "errorMessage" ""
+    "waitHintSeconds" 0
   -}}
 {{- else -}}
   {{- if and (eq (printf "%v" (page.Params.github_profile_fixture_withhold | default "")) $request) (gt (len $entries) 0) -}}

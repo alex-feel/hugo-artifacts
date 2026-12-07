@@ -23,7 +23,9 @@
   pull request's own commits are incomplete, its repository is reported to
   the caller, and one warning per request names it. A withheld entry is not
   a failed request -- a retry would meet the same refusal -- so the other
-  requests still go out.
+  requests still go out. A commit page answered with no data object at all
+  (GitHub refusing the whole request, as it does once the GraphQL rate limit
+  is spent) is a failed request: nothing in it was looked at.
 
   Context expectations:
   - .chains (slice)      One (dict "from" "to" "label") per period, oldest first.
@@ -127,7 +129,7 @@
         "token" $ctx.token
         "tokenFp" $ctx.tokenFp
       ) -}}
-      {{- if not $res.ok -}}
+      {{- if not $res.answered -}}
         {{- $failed = true -}}
         {{- if $res.hostDown -}}
           {{- warnf "[github-profile] Skipping commit page %d of %d pull request(s) (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row. See %s" $k (len $names) (delimit $names ", ") $ctx.login $ctx.position -}}

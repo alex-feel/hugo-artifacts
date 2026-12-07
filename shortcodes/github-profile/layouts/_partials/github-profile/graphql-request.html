@@ -10,6 +10,12 @@
   Returns (dict):
   - .ok (bool)           The transport delivered a response. Which root field
                          of .data must resolve is the caller's question.
+  - .answered (bool)     The transport delivered a response that carried a
+                         data object (github-profile/graphql-envelope.html).
+                         A request that addresses its entries through
+                         aliases reads a null alias as an entry GitHub
+                         withheld only when this is true; otherwise GitHub
+                         refused the whole request, and it failed.
   - .hostDown (bool)     The host-down breaker was open, so nothing was sent.
   - .data (map)          The envelope's data object; an empty dict when the
                          transport failed or the response carried none.
@@ -27,6 +33,7 @@
 {{- $result := $fetch.result -}}
 {{- $out := dict
   "ok" $result.ok
+  "answered" false
   "hostDown" $fetch.hostDownSkipped
   "data" (dict)
   "errors" (slice)
@@ -39,6 +46,7 @@
 {{- if $result.ok -}}
   {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $result) -}}
   {{- $out = merge $out (dict
+    "answered" $env.answered
     "data" $env.data
     "errors" $env.errors
     "errorClass" $env.errorClass

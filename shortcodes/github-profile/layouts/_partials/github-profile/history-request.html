@@ -12,6 +12,10 @@
   - .uid, .since, .until, .login, .apiLogin, .token, .tokenFp, .day,
     .position:           As github-profile/fetch-history.html takes them.
 
+  A response with no data object (GitHub refusing the whole request, as it
+  does once the GraphQL rate limit is spent) is a failed request, never ten
+  withheld repositories: nothing in it was looked at.
+
   Returns (dict):
   - .ok (bool)           The request was answered.
   - .results (map)       "owner/name" -> (dict "count" "cursor" "more" "pages"
@@ -37,7 +41,7 @@
 {{- end -}}
 
 {{- $results := dict -}}
-{{- if $res.ok -}}
+{{- if $res.answered -}}
   {{- $nulled := slice -}}
   {{- $nulledOwners := slice -}}
   {{- range $i, $e := .entries -}}
@@ -95,4 +99,4 @@
   {{- warnf "[github-profile] Failed to fetch default-branch history page %d for %d repositories (%s) of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row. See %s" .page (len $names) (delimit $names ", ") .login $res.attempts $res.errorClass $res.statusCode $res.message .position -}}
 {{- end -}}
 
-{{- return (dict "ok" $res.ok "results" $results) -}}
+{{- return (dict "ok" $res.answered "results" $results) -}}

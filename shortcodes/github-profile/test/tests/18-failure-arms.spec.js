@@ -3,9 +3,10 @@
 // omitted number.
 //
 // Each page of the failure build makes one request fail (HTTP 502 on every
-// attempt), withholds one entry inside an answered request, or asks for a
-// login GitHub does not know, or has its snapshot's by-repository lists
-// withheld. After the first work request (a pull-request page, a commit page
+// attempt, or an HTTP 200 answer with no data that refuses the whole request,
+// as GitHub answers once the GraphQL rate limit is spent), withholds one entry
+// inside an answered request, or asks for a login GitHub does not know, or has
+// its snapshot's by-repository lists withheld. After the first work request (a pull-request page, a commit page
 // or a history page) fails, the card sends no further
 // work request -- the pages forbid them, so the seam fails the build if one
 // is sent -- and omits every commit-derived number. A failed yearly request
@@ -271,4 +272,53 @@ test('[failure] a merged count of one takes the Russian singular unit word', () 
   );
   assert.equal(attrValue(merged.openTag, 'data-raw'), '1');
   assert.equal(textOf(element(merged.inner, 'github-profile__metric-label').inner), 'принят');
+});
+
+// A request GitHub refuses as a whole -- HTTP 200 with errors and no data
+// object, its answer once the GraphQL rate limit is spent -- is a failed
+// request, never a set of withheld entries: nothing in it was looked at.
+
+test('[failure] a refused history request omits every commit-derived number, every owner included', () => {
+  const html = at('history-refused');
+  const m = metrics(html);
+  assert.equal(m.commits, undefined);
+  assert.equal(m['prs-merged'], 5, 'every pull-request page had resolved');
+  assert.ok(!hasRank(html));
+  assert.ok(!hasLanguages(html));
+  assertNoRowCommits(html);
+});
+
+test('[failure] a refused history request among two stops the second', () => {
+  assert.equal(metrics(at('history-batches-refused')).commits, undefined);
+  // The refusing key also matches the second request (one repository), so a
+  // second warning here would mean it was still sent.
+  const warnings = warningsOf('history-batches-refused');
+  assert.equal(warnings.length, 1, `exactly one warning:\n${warnings.join('\n')}`);
+  assert.ok(
+    warnings[0].includes('Failed to fetch default-branch history page 1 for 10 repositories'),
+    `the warning names the first request of ten: ${warnings[0]}`,
+  );
+});
+
+test('[failure] a refused commit page omits every commit-derived number, and no history request follows', () => {
+  const html = at('pr-commits-refused');
+  const m = metrics(html);
+  assert.equal(m.commits, undefined);
+  assert.equal(m['prs-merged'], 5);
+  assert.ok(!hasRank(html));
+  assert.ok(!hasLanguages(html));
+  assertNoRowCommits(html);
+});
+
+test('[failure] a refused worked-in request omits only the language row', () => {
+  const html = at('languages-refused');
+  assert.equal(metrics(html).commits, 31, 'the commit count is complete');
+  assert.equal(element(html, 'github-profile__section--languages'), null);
+});
+
+test('[failure] a refused profile request degrades to the chip and names the rate limit', () => {
+  const widget = element(at('snapshot-refused'), 'github-profile');
+  assert.ok(widget.classes.includes('github-profile--degraded'));
+  assert.equal(attrValue(widget.openTag, 'data-state'), 'primary-rate-limit');
+  assert.ok(element(widget.inner, 'github-profile__degraded-chip'));
 });

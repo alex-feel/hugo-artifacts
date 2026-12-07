@@ -41,6 +41,14 @@ function warning(message, page) {
 
 const SERVER =
   'after 5 attempt(s) (errorClass=server, statusCode=502, message="HTTP 502 (server error)")';
+// GitHub's answer once the GraphQL rate limit is spent: HTTP 200, no data, one
+// error. It is an answer, so the retry loop stops after the first attempt.
+const REFUSED =
+  'after 1 attempt(s) (errorClass=primary-rate-limit, statusCode=200, message="API rate limit already exceeded for user ID 1.")';
+const WINDOW_REPOS =
+  'fixture-labs/toolkit, fixture-labs/docs-site, another-org/pipeline, open-fixture/rebase-lab, fixture-dev/toolbelt, open-fixture/parser';
+const MEMBERS =
+  'another-org/pipeline, fixture-labs/docs-site, fixture-labs/toolkit, mega-org/monolith, open-fixture/parser, open-fixture/rebase-lab, solo-maintainer/gadget';
 const WORK_OMITTED =
   'Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row.';
 const WIDE = Array.from({length: 10}, (_, i) => `wide-org/r${String(i + 1).padStart(2, '0')}`);
@@ -61,7 +69,7 @@ const FAILURE_WARNINGS = [
     'pr-commits.md',
   ),
   warning(
-    `[github-profile] Failed to fetch the languages of 7 repositories (another-org/pipeline, fixture-labs/docs-site, fixture-labs/toolkit, mega-org/monolith, open-fixture/parser, open-fixture/rebase-lab, solo-maintainer/gadget) of user "fixture-dev" ${SERVER}. Omitting the worked-in language row.`,
+    `[github-profile] Failed to fetch the languages of 7 repositories (${MEMBERS}) of user "fixture-dev" ${SERVER}. Omitting the worked-in language row.`,
     'languages.md',
   ),
   warning(
@@ -85,6 +93,26 @@ const FAILURE_WARNINGS = [
   warning(
     `[github-profile] GitHub GraphQL rejected the profile query for user "no-such-fixture-user" (errorClass=not-found, message="Could not resolve to a User with the login of 'no-such-fixture-user'."). Rendering the identity chip.`,
     'unknown-user.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 1 for 6 repositories (${WINDOW_REPOS}) of user "fixture-dev" ${REFUSED}. ${WORK_OMITTED}`,
+    'history-refused.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 1 for 10 repositories (${WIDE.join(', ')}) of user "fixture-wide" ${REFUSED}. ${WORK_OMITTED}`,
+    'history-batches-refused.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch commit page 2 of 1 pull request(s) (fixture-labs/toolkit#102) for user "fixture-dev" ${REFUSED}. ${WORK_OMITTED}`,
+    'pr-commits-refused.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch the languages of 7 repositories (${MEMBERS}) of user "fixture-dev" ${REFUSED}. Omitting the worked-in language row.`,
+    'languages-refused.md',
+  ),
+  warning(
+    `[github-profile] GitHub GraphQL rejected the profile query for user "fixture-dev" (errorClass=primary-rate-limit, message="API rate limit already exceeded for user ID 1."). Rendering the identity chip.`,
+    'snapshot-refused.md',
   ),
 ];
 

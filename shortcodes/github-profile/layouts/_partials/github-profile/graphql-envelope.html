@@ -11,26 +11,39 @@
   question (each request aliases its own: core, user, r0, ...), so this
   partial reports and never decides.
 
+  It also reports whether the response carried a data object at all. A
+  GraphQL response leaves data absent, or null, when the request as a whole
+  failed before or during execution, and GitHub answers a spent GraphQL rate
+  limit that way: HTTP 200 with errors[] and no data. An entry such a
+  response leaves out was never looked at, so a caller that reads a missing
+  alias as an entry GitHub withheld must first check .answered.
+
   Context expectations:
   - .result (dict)       A github-profile/fetch-once.html result whose .ok is
                          true; .value is the decoded response object.
 
   Returns (dict):
+  - .answered (bool)     The response carried a data object, so the request
+                         was executed; false when data is absent or null.
   - .data (map)          The decoded data object; an empty dict when the
                          response carried none.
   - .errors (slice)      The decoded errors[] entries; empty when none.
   - .errorClass (string) The first error's class: "not-found" for NOT_FOUND,
-                         "primary-rate-limit" for RATE_LIMITED, "auth" for
-                         FORBIDDEN and INSUFFICIENT_SCOPES, "graphql" for any
-                         other type and when no error is present.
+                         "primary-rate-limit" for RATE_LIMITED (the documented
+                         type) and RATE_LIMIT (the type GitHub sends today),
+                         "auth" for FORBIDDEN and INSUFFICIENT_SCOPES,
+                         "graphql" for any other type and when no error is
+                         present.
   - .message (string)    The first error's message; "" when it has none.
 */}}
 
 {{- $value := .result.value -}}
+{{- $answered := false -}}
 {{- $data := dict -}}
 {{- $errors := slice -}}
 {{- with index $value "data" -}}
   {{- if reflect.IsMap . -}}
+    {{- $answered = true -}}
     {{- $data = . -}}
   {{- end -}}
 {{- end -}}
@@ -51,11 +64,11 @@
   {{- end -}}
   {{- if eq $type "NOT_FOUND" -}}
     {{- $errorClass = "not-found" -}}
-  {{- else if eq $type "RATE_LIMITED" -}}
+  {{- else if in (slice "RATE_LIMITED" "RATE_LIMIT") $type -}}
     {{- $errorClass = "primary-rate-limit" -}}
   {{- else if in (slice "FORBIDDEN" "INSUFFICIENT_SCOPES") $type -}}
     {{- $errorClass = "auth" -}}
   {{- end -}}
 {{- end -}}
 
-{{- return (dict "data" $data "errors" $errors "errorClass" $errorClass "message" $message) -}}
+{{- return (dict "answered" $answered "data" $data "errors" $errors "errorClass" $errorClass "message" $message) -}}

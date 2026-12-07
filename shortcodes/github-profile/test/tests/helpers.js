@@ -122,6 +122,11 @@ export const FAILURE_PAGES = [
   'restricted',
   'ru/restricted',
   'unknown-user',
+  'history-refused',
+  'history-batches-refused',
+  'pr-commits-refused',
+  'languages-refused',
+  'snapshot-refused',
 ];
 
 const VOID_ELEMENTS = new Set([
