@@ -18,7 +18,7 @@
       "fixture-restricted answers the snapshot with a null byRepo block and a FORBIDDEN error, the shape an organization's token policy produces: without the lists naming the repositories to walk, its default-branch commits cannot be found, so every commit number is omitted while its two pull requests (one merged) still render.",
       "No share lands on an exact half at the rounding step: Hugo's math.Round rounds a half away from zero while several other languages round it to even, so a value on x.x5 would encode one tie-break as an expected string.",
       "Every value here is static. The only build-varying field the module derives from it is tenureYears, which grows with the wall clock because it is measured from createdAt to now.",
-      "fixture-prolific is the profile whose counts pass 1000 (2233 commits, 1021 pull requests opened, 1101 issues, 2233 reviews), so a Russian card prints compact numbers (2.2k, 1k, 1.1k) whose raw last digits would select a different plural form than the number as printed. Its pull-request page is abbreviated like the others (a totalCount of 1021 with no nodes, so no pull request of its own carries commits), and its one history page gives nodes as the number 2233: the seam expands a number there into that many commits tied to no pull request, so the count needs no thousands of canned lines."
+      "fixture-prolific is the profile whose counts pass 1000 (2233 commits, 1021 pull requests opened, 1001 of them merged, 1101 issues, 2233 reviews), so a Russian card prints compact numbers (2.2k, 1k, 1.1k) whose raw last digits would select a different plural form than the number as printed. Its pull-request page is abbreviated like the others (a totalCount of 1021 over its merged pull requests alone, which carry no commits), and two shorthands keep it short: the seam expands its pull-request page's nodes, a count and one node, into 1001 copies of that node, and its history page's nodes, the number 2233, into that many commits tied to no pull request."
     ]
   },
   "responses": {
@@ -4390,7 +4390,28 @@
                       "hasNextPage": false,
                       "endCursor": "pr-end"
                     },
-                    "nodes": []
+                    "nodes": {
+                      "count": 1001,
+                      "pullRequest": {
+                        "number": 1,
+                        "merged": true,
+                        "repository": {
+                          "nameWithOwner": "prolific-org/engine",
+                          "owner": {
+                            "login": "prolific-org",
+                            "__typename": "Organization"
+                          }
+                        },
+                        "commits": {
+                          "totalCount": 0,
+                          "pageInfo": {
+                            "hasNextPage": false,
+                            "endCursor": null
+                          },
+                          "nodes": []
+                        }
+                      }
+                    }
                   }
                 }
               }

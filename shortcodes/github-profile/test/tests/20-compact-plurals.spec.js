@@ -7,8 +7,8 @@
 // number select different words -- 2233 takes the "few" form, 2200 the "many"
 // one -- and a unit word chosen from the raw count reads as a grammar error
 // beside the printed number. ru/prolific/ is a Russian card whose counts pass
-// 1000 with raw last digits that select the "one" and "few" forms (1021, 1101
-// and 2233), and the query-shape page publishes the module's helper for
+// 1000 with raw last digits that select the "one" and "few" forms (1001, 1021,
+// 1101 and 2233), and the query-shape page publishes the module's helper for
 // counts on both sides of each compact tier and rounding step, in both
 // languages.
 import {test} from 'node:test';
@@ -78,7 +78,7 @@ for (const build of BUILDS) {
     const strip = element(page(build.dir, PROLIFIC_PAGE), 'github-profile__section--headline');
     assert.equal(
       extractedText(strip.inner),
-      'за последние 12 месяцев: 2.2k коммитов, 1k созданных пул-реквестов, 1 внешний репозиторий, 1 организация, 0 активных дней',
+      'за последние 12 месяцев: 2.2k коммитов, 1k созданных пул-реквестов, 1k принято, 1 внешний репозиторий, 1 организация, 0 активных дней',
     );
     const raw = Object.fromEntries(
       elementsByClass(strip.inner, 'github-profile__metric').map((m) => [
@@ -88,6 +88,7 @@ for (const build of BUILDS) {
     );
     assert.equal(raw.commits, '2233', 'a raw count whose own form is "few"');
     assert.equal(raw.prs, '1021', 'a raw count whose own form is "one"');
+    assert.equal(raw['prs-merged'], '1001', 'a raw count whose own form is "one"');
   });
 
   test(`[${build.name}] the Russian rollup row agrees with its compact numbers`, () => {
@@ -111,7 +112,7 @@ for (const build of BUILDS) {
 
   test(`[${build.name}] the Russian Markdown sentence agrees with its compact numbers`, () => {
     assert.deepEqual(citations(build.dir, 'ru/prolific/index.md', 'fixture-prolific'), [
-      '[github.com/fixture-prolific](https://github.com/fixture-prolific) (за последние 12 месяцев): 2.2k коммитов, 1k созданных пул-реквестов, 1 внешний репозиторий, 1 организация, 0 активных дней',
+      '[github.com/fixture-prolific](https://github.com/fixture-prolific) (за последние 12 месяцев): 2.2k коммитов, 1k созданных пул-реквестов, 1k принято, 1 внешний репозиторий, 1 организация, 0 активных дней',
     ]);
   });
 

@@ -42,9 +42,10 @@
   - GitHubProfileCodeRepositories: data.c<i> from
     responses.codeRepositories["<owner>/<name>"].
   A string where an answer is expected names another scope of the same table,
-  whose answer applies. A history page whose nodes is a number N answers N
-  commits tied to no pull request, so a profile counting thousands of commits
-  needs no thousands of canned lines.
+  whose answer applies. Two shorthands keep a profile with thousands of
+  entries short: a history page whose nodes is a number N answers N commits
+  tied to no pull request, and a pull-request page whose nodes is a map of
+  "count" N and "pullRequest" P answers N copies of the node P.
 
   Every date variable must be a whole-second UTC timestamp at a day's first
   or last second, and every cache key must name the build day: the seam picks
@@ -214,6 +215,25 @@
   {{- end -}}
   {{- if and (reflect.IsMap $chain) (isset $chain $after) -}}
     {{- $value = index $chain $after -}}
+    {{- $repeat := dict -}}
+    {{- with index $value "data" -}}
+      {{- with index . "user" -}}
+        {{- with index . "contributionsCollection" -}}
+          {{- with index . "pullRequestContributions" -}}
+            {{- if reflect.IsMap (index . "nodes") -}}
+              {{- $repeat = index . "nodes" -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with $repeat -}}
+      {{- $nodes := slice -}}
+      {{- range seq (int (index . "count")) -}}
+        {{- $nodes = $nodes | append (dict "pullRequest" (index $repeat "pullRequest")) -}}
+      {{- end -}}
+      {{- $value = merge $value (dict "data" (dict "user" (dict "contributionsCollection" (dict "pullRequestContributions" (dict "nodes" $nodes))))) -}}
+    {{- end -}}
   {{- else -}}
     {{- $missing = $missing | append (printf "page %q of the %s chain of %s" $after $scope $login) -}}
   {{- end -}}
