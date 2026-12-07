@@ -23,7 +23,7 @@
 // without disturbing any other assertion.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILDS, page, element, decodeEntities} from './helpers.js';
+import {BUILDS, FAILURE_BUILD, HISTORY_ALL_PAGE, page, element, decodeEntities} from './helpers.js';
 
 // The percentile the fixture resolves to, and the reason the snapshot has the
 // followers count it has: with commits 31, pull requests 9, issues 96,
@@ -68,3 +68,26 @@ for (const build of BUILDS) {
     assert.ok(pct > 37.5 && pct <= 50, `${EXPECTED_LEVEL} is the bucket above 37.5 up to 50`);
   });
 }
+
+// The commit median follows the period the numbers actually cover: 1,000
+// under history="all" and 250 over 12 months, the yearly fallback included.
+// Under "all" the inputs are commits 34, pull requests 10, issues 157, reviews
+// 310, owned stars 233 and followers 10, which give 48.2 (the 12-month median
+// would give 47.1). The fallback card shows the 12-month numbers and so the
+// home page's 48.0 (the all-time median would give 49.0). The level is B+ in
+// all four cases, so only the percentile tells the medians apart.
+for (const build of BUILDS) {
+  test(`[${build.name}] the all-time score takes the all-time commit median`, () => {
+    const rank = element(page(build.dir, HISTORY_ALL_PAGE), 'github-profile__rank');
+    assert.ok(rank, 'history-all opts into the rank');
+    assert.equal(attr(rank.openTag, 'data-rank-percentile'), '48.2');
+    assert.equal(decodeEntities(attr(rank.openTag, 'data-rank-level')), 'B+');
+  });
+}
+
+test('[failure] the score under the yearly fallback takes the 12-month commit median', () => {
+  const rank = element(page(FAILURE_BUILD.dir, 'years/index.html'), 'github-profile__rank');
+  assert.ok(rank, 'the yearly-fallback page opts into the rank');
+  assert.equal(attr(rank.openTag, 'data-rank-percentile'), '48.0');
+  assert.equal(decodeEntities(attr(rank.openTag, 'data-rank-level')), 'B+');
+});

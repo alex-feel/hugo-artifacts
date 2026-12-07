@@ -257,7 +257,7 @@ test('[failure] the Markdown sentence omits what a failed work request omits', (
 
 test('[failure] the Markdown sentence under the yearly fallback covers the last 12 months', () => {
   assert.deepEqual(citations(FAILURE_BUILD.dir, 'years/index.md'), [
-    `${TWELVE_MONTHS}31 commits, 9 pull requests opened, 5 merged, ${FOOTPRINT}`,
+    `${TWELVE_MONTHS}31 commits, 9 pull requests opened, 5 merged, 8 external repositories, 5 organizations, 63 active days, B+ activity score — plus 7,934 private contributions`,
   ]);
 });
 
@@ -277,6 +277,20 @@ test('[failure] a merged count of one takes the Russian singular unit word', () 
 // A request GitHub refuses as a whole -- HTTP 200 with errors and no data
 // object, its answer once the GraphQL rate limit is spent -- is a failed
 // request, never a set of withheld entries: nothing in it was looked at.
+
+test('[failure] a refused pull-request page omits every commit-derived number and the merged count', () => {
+  // The page decodes to no pull-request connection at all, which must read as
+  // a failed page: read as a page, the decode would index a missing
+  // connection and break the build.
+  const html = at('pr-page-refused');
+  const m = metrics(html);
+  assert.equal(m.commits, undefined, 'no commit count');
+  assert.equal(m['prs-merged'], undefined, 'no merged count');
+  assert.equal(m.prs, 9, 'pull requests opened come from the snapshot and stay');
+  assert.ok(!hasRank(html), 'no activity score');
+  assert.ok(!hasLanguages(html), 'no worked-in row');
+  assertNoRowCommits(html);
+});
 
 test('[failure] a refused history request omits every commit-derived number, every owner included', () => {
   const html = at('history-refused');

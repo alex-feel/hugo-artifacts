@@ -114,6 +114,10 @@ const FAILURE_WARNINGS = [
     `[github-profile] GitHub GraphQL rejected the profile query for user "fixture-dev" (errorClass=primary-rate-limit, message="API rate limit already exceeded for user ID 1."). Rendering the identity chip.`,
     'snapshot-refused.md',
   ),
+  warning(
+    `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${REFUSED}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
+    'pr-page-refused.md',
+  ),
 ];
 
 for (const build of BUILDS) {

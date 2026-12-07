@@ -56,7 +56,7 @@ for (const build of BUILDS) {
     const strip = element(html(), 'github-profile__section--headline');
     assert.equal(
       extractedText(strip.inner),
-      'all time: 34 commits, 10 pull requests opened, 6 merged, 9 external repositories, 6 organizations, 88 active days — plus 12,114 private contributions',
+      'all time: 34 commits, 10 pull requests opened, 6 merged, 9 external repositories, 6 organizations, 88 active days, B+ activity score — plus 12,114 private contributions',
     );
   });
 
@@ -132,7 +132,7 @@ for (const build of BUILDS) {
   test(`[${build.name}] the Markdown twin cites every number over all time`, () => {
     // The same numbers as the strip above, under the all-time window phrase.
     assert.deepEqual(citations(build.dir, 'history-all/index.md'), [
-      '[github.com/fixture-dev](https://github.com/fixture-dev) (all time): 34 commits, 10 pull requests opened, 6 merged, 9 external repositories, 6 organizations, 88 active days — plus 12,114 private contributions',
+      '[github.com/fixture-dev](https://github.com/fixture-dev) (all time): 34 commits, 10 pull requests opened, 6 merged, 9 external repositories, 6 organizations, 88 active days, B+ activity score — plus 12,114 private contributions',
     ]);
   });
 

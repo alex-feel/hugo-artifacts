@@ -30,6 +30,7 @@ import {
   element,
   elementsByClass,
   page,
+  textOf,
 } from './helpers.js';
 
 const {raw} = cannedProfile();
@@ -169,6 +170,29 @@ for (const build of BUILDS) {
     // Never a rollup row stat.
     const list = element(page(build.dir), 'github-profile__org-rollup');
     assert.ok(!list.outer.includes('prs-merged'));
+  });
+
+  test(`[${build.name}] a card showing the rollup without the headline still counts every row's commits`, () => {
+    // limits-off renders the rollup and the contributed list alone. The rollup
+    // needs the work requests as much as the headline does, so every row
+    // carries its commits, in data-commits and in its visible commit stat.
+    // no-work/, whose sections need no work request, forbids them instead.
+    const html = page(build.dir, 'limits-off/index.html');
+    assert.equal(element(html, 'github-profile__section--headline'), null, 'no headline here');
+    assert.deepEqual(rows(html), ROWS);
+    const list = element(html, 'github-profile__org-rollup');
+    for (const row of elementsByClass(list.inner, 'github-profile__org-roll')) {
+      const commits = Number(attrValue(row.openTag, 'data-commits'));
+      const stat = elementsByClass(row.inner, 'github-profile__org-roll-stat').find(
+        (s) => attrValue(s.openTag, 'data-metric') === 'commits',
+      );
+      if (commits > 0) {
+        assert.ok(stat, `${attrValue(row.openTag, 'data-org')} shows its commit stat`);
+        assert.match(textOf(stat.inner).trim(), new RegExp(`^${commits} commits?$`));
+      } else {
+        assert.equal(stat, undefined, 'a zero count shows no stat');
+      }
+    }
   });
 
   test(`[${build.name}] a repository the person created nothing in during the period counts nowhere`, () => {

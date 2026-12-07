@@ -136,6 +136,7 @@ export const FAILURE_PAGES = [
   'pr-commits-refused',
   'languages-refused',
   'snapshot-refused',
+  'pr-page-refused',
 ];
 
 const VOID_ELEMENTS = new Set([
