@@ -14,8 +14,10 @@
 // The fixture is cut so each part of that rule moves a number: #101, #102 and
 // #3 carry commits by other authors; #102 has a second commit page; toolkit's
 // history holds a direct push, a commit through maintainer-a's pull request
-// and a merge commit on one, beside a squash of the person's own #101; and
-// fixture-dev/toolbelt is the person's own repository.
+// and a merge commit on one, beside a squash of the person's own #101, and a
+// commit of #101 itself that landed through maintainer-b's pull request, which
+// GitHub names alone but which #101 already counts; and fixture-dev/toolbelt
+// is the person's own repository.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -74,7 +76,30 @@ test('the fixture carries every case the rule decides', () => {
   assert.ok(prNodes().some((n) => n.pullRequest.commits.pageInfo.hasNextPage));
   const toolkit = R.history.window['fixture-labs/toolkit'][''].defaultBranchRef.target.history;
   const assoc = toolkit.nodes.map((n) => n.associatedPullRequests.nodes.map((p) => p.author.login));
-  assert.deepEqual(assoc, [[], ['fixture-dev'], ['maintainer-a'], ['maintainer-a']]);
+  assert.deepEqual(assoc, [
+    [],
+    ['fixture-dev'],
+    ['maintainer-a'],
+    ['maintainer-a'],
+    ['maintainer-b'],
+  ]);
+  // The last of them is one of #101's own commits.
+  const pr101 = prNodes().find((n) => n.pullRequest.number === 101).pullRequest;
+  const ownOids = pr101.commits.nodes
+    .filter((c) => c.commit.author.user.login === 'fixture-dev')
+    .map((c) => c.commit.oid);
+  assert.ok(ownOids.includes(toolkit.nodes.at(-1).oid));
+  // And the last commit of toolkit's second history page is one of the
+  // person's commits on #102's second commit page.
+  const later =
+    R.history.window['fixture-labs/toolkit']['h-toolkit-1'].defaultBranchRef.target.history.nodes;
+  assert.deepEqual(later.at(-1).associatedPullRequests.nodes, [{author: {login: 'maintainer-b'}}]);
+  const page2Oids = R.pullRequestCommits['fixture-labs/toolkit#102'][
+    'c-102-1'
+  ].pullRequest.commits.nodes
+    .filter((c) => c.commit.author.user.login === 'fixture-dev')
+    .map((c) => c.commit.oid);
+  assert.ok(page2Oids.includes(later.at(-1).oid));
   assert.ok(
     prNodes().some((n) => !n.pullRequest.merged) && prNodes().some((n) => n.pullRequest.merged),
     'pull requests in more than one state',
@@ -106,6 +131,19 @@ for (const build of BUILDS) {
     assert.equal(metric(html, 'prs'), 9);
     assert.equal(metric(html, 'external-repos'), 8);
     assert.equal(metric(html, 'external-orgs'), 5);
+  });
+
+  test(`[${build.name}] a commit of their own pull request counts once, whichever pull request landed it`, () => {
+    // One of #101's own commits, and one of #102's on its second commit page,
+    // also landed on toolkit's default branch through maintainer-b's pull
+    // request. GitHub associates those history commits with maintainer-b's
+    // pull request alone, so only their object ids show that #101 and #102
+    // contain them: fixture-labs carries 14 commits and the headline 31, where
+    // counting either again would add one to both.
+    const html = page(build.dir);
+    assert.equal(rows(html)[0][0], 'fixture-labs');
+    assert.equal(rows(html)[0][1], 14);
+    assert.equal(metric(html, 'commits'), 31);
   });
 
   test(`[${build.name}] the merged count is an addition, shown only when asked for`, () => {

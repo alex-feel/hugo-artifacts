@@ -279,7 +279,7 @@ for (const build of BUILDS) {
       assert.ok(node.includes('repository { nameWithOwner owner { login __typename } }'));
       assert.ok(
         node.includes(
-          'commits(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { commit { author { user { login } } } } }',
+          'commits(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { commit { oid author { user { login } } } } }',
         ),
         'and the primary author of each of its first 100 commits',
       );
@@ -303,7 +303,7 @@ for (const build of BUILDS) {
     assert.match(b.query, /\$num0: Int!/);
     assert.ok(
       b.query.includes(
-        'p0: repository(owner: $o0, name: $n0) { pullRequest(number: $num0) { commits(first: 100, after: $a0) { pageInfo { hasNextPage endCursor } nodes { commit { author { user { login } } } } } } }',
+        'p0: repository(owner: $o0, name: $n0) { pullRequest(number: $num0) { commits(first: 100, after: $a0) { pageInfo { hasNextPage endCursor } nodes { commit { oid author { user { login } } } } } } }',
       ),
     );
     assert.ok(b.query.includes('p1: repository(owner: $o1, name: $n1)'));
@@ -329,7 +329,7 @@ for (const build of BUILDS) {
     );
     assert.ok(
       year.query.includes(
-        'r0: repository(owner: $o0, name: $n0) { defaultBranchRef { target { ... on Commit { history(first: 100, author: {id: $uid}, since: $since, until: $until) { totalCount pageInfo { hasNextPage endCursor } nodes { associatedPullRequests(first: 5) { totalCount nodes { author { login } } } } } } } } }',
+        'r0: repository(owner: $o0, name: $n0) { defaultBranchRef { target { ... on Commit { history(first: 100, author: {id: $uid}, since: $since, until: $until) { totalCount pageInfo { hasNextPage endCursor } nodes { oid associatedPullRequests(first: 5) { totalCount nodes { author { login } } } } } } } } }',
       ),
     );
     assert.ok(!year.query.includes('after:'), 'a first page carries no cursor');
@@ -448,11 +448,31 @@ test('the canned work answers mirror their requests', () => {
         continue;
       }
       for (const node of nodes) {
-        assert.deepEqual(Object.keys(node), ['associatedPullRequests'], `${repo} ${key}`);
+        assert.deepEqual(
+          Object.keys(node).sort(),
+          ['associatedPullRequests', 'oid'],
+          `${repo} ${key}`,
+        );
+        assert.match(node.oid, /^[0-9a-f]{40}$/, `${repo} ${key}: an object id`);
       }
     }
   }
   const page1 = r.pullRequests['fixture-dev'].window[''].data.user.contributionsCollection;
   const node = page1.pullRequestContributions.nodes[0].pullRequest;
   assert.deepEqual(Object.keys(node).sort(), ['commits', 'merged', 'number', 'repository']);
+  const commitNodes = [
+    ...Object.values(r.pullRequests['fixture-dev'].window).flatMap((p) =>
+      p.data.user.contributionsCollection.pullRequestContributions.nodes.flatMap(
+        (n) => n.pullRequest.commits.nodes,
+      ),
+    ),
+    ...Object.values(r.pullRequestCommits).flatMap((pages) =>
+      Object.values(pages).flatMap((p) => p.pullRequest.commits.nodes),
+    ),
+  ];
+  assert.ok(commitNodes.length > 0);
+  for (const {commit} of commitNodes) {
+    assert.deepEqual(Object.keys(commit).sort(), ['author', 'oid']);
+    assert.match(commit.oid, /^[0-9a-f]{40}$/);
+  }
 });

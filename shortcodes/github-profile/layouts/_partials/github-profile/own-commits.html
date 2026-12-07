@@ -6,18 +6,27 @@
   commit whose author email is linked to no account has a null user and
   counts for nobody; co-authors are not consulted.
 
+  The object ids of the counted commits come back beside the count: the same
+  commit can also land on the default branch through somebody else's pull
+  request, and github-profile/history-request.html skips it there by its id.
+
   Context expectations:
   - .nodes (slice)       The commit list's nodes.
   - .apiLogin (string)   The login the snapshot returned.
 
-  Returns: the count, an int.
+  Returns (dict):
+  - .count (int)         The commits the person authored.
+  - .oids (slice)        Their object ids, where the node carries one.
 */}}
 
 {{- $count := 0 -}}
+{{- $oids := slice -}}
 {{- range .nodes | default (slice) -}}
   {{- $login := "" -}}
+  {{- $oid := "" -}}
   {{- if reflect.IsMap . -}}
     {{- with index . "commit" -}}
+      {{- $oid = printf "%v" (or (index . "oid") "") -}}
       {{- with index . "author" -}}
         {{- with index . "user" -}}
           {{- $login = printf "%v" (or (index . "login") "") -}}
@@ -27,7 +36,10 @@
   {{- end -}}
   {{- if and $login (eq $login $.apiLogin) -}}
     {{- $count = add $count 1 -}}
+    {{- with $oid -}}
+      {{- $oids = $oids | append . -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 
-{{- return $count -}}
+{{- return (dict "count" $count "oids" $oids) -}}

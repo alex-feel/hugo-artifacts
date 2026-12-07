@@ -41,7 +41,8 @@
                          page leaves it true: the pages had all resolved
                          before the first commit page was sent).
   - .prs (slice)         The records of github-profile/pull-request-page.html,
-                         their "own" counts completed from the commit pages.
+                         their "own" counts and "oids" completed from the
+                         commit pages.
   - .prCommitFailedRepos (slice) Repositories with a withheld pull request.
 */}}
 
@@ -159,8 +160,12 @@
             {{- $more = eq (index . "hasNextPage") true -}}
             {{- $cursor = printf "%v" (or (index . "endCursor") "") -}}
           {{- end -}}
-          {{- $own := partial "github-profile/own-commits.html" (dict "nodes" (index $commits "nodes") "apiLogin" $ctx.apiLogin) -}}
-          {{- $updates = merge $updates (dict (string $i) (merge $r (dict "own" (add $r.own $own) "cursor" $cursor "more" (and $more (ne $cursor ""))))) -}}
+          {{- $mine := partial "github-profile/own-commits.html" (dict "nodes" (index $commits "nodes") "apiLogin" $ctx.apiLogin) -}}
+          {{- $oids := $r.oids -}}
+          {{- range $mine.oids -}}
+            {{- $oids = $oids | append . -}}
+          {{- end -}}
+          {{- $updates = merge $updates (dict (string $i) (merge $r (dict "own" (add $r.own $mine.count) "oids" $oids "cursor" $cursor "more" (and $more (ne $cursor ""))))) -}}
         {{- else -}}
           {{- $updates = merge $updates (dict (string $i) (merge $r (dict "more" false))) -}}
           {{- $nulled = $nulled | append (printf "%s#%d" $r.repo $r.number) -}}

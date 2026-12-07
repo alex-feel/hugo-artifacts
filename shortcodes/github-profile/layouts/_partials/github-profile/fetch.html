@@ -238,8 +238,22 @@
       "historyFailedRepos" (slice)
     -}}
     {{- if not $prs.failed -}}
+      {{/* The object ids of the commits counted with the pull requests, per
+           repository, so a history commit one of them contains is not
+           counted a second time. */}}
+      {{- $prOids := dict -}}
+      {{- range $pr := $prs.prs -}}
+        {{- if $pr.oids -}}
+          {{- $have := index $prOids $pr.repo | default (slice) -}}
+          {{- range $pr.oids -}}
+            {{- $have = $have | append . -}}
+          {{- end -}}
+          {{- $prOids = merge $prOids (dict $pr.repo $have) -}}
+        {{- end -}}
+      {{- end -}}
       {{- $hist := partial "github-profile/fetch-history.html" (merge $work (dict
         "repos" (uniq $repos)
+        "prOids" $prOids
         "uid" (printf "%v" (or (index $core "id") ""))
         "since" $since
         "until" $window.to

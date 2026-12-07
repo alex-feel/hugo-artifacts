@@ -2,12 +2,16 @@
   Sends one default-branch history request for up to ten repositories and
   decodes it, warning when it fails or when GitHub withholds an entry.
 
-  Per repository, a commit counts unless one of its associated pull requests
-  was opened by the person (github-profile/fetch-history.html says why).
+  Per repository, a commit counts unless its object id is among the commits
+  of the person's pull requests in that repository or one of its associated
+  pull requests was opened by the person (github-profile/fetch-history.html
+  says why).
 
   Context expectations:
-  - .entries (slice)     (dict "repo" "owner" "name" "after") per repository,
-                         in alias order; "after" is "" on a first page.
+  - .entries (slice)     (dict "repo" "owner" "name" "after" "prOids") per
+                         repository, in alias order; "after" is "" on a first
+                         page, and "prOids" holds the object ids of the
+                         commits counted with the person's pull requests there.
   - .page (int)          The page number, for the warning.
   - .uid, .since, .until, .login, .apiLogin, .token, .tokenFp, .day,
     .position:           As github-profile/fetch-history.html takes them.
@@ -62,6 +66,11 @@
             {{- range index . "nodes" | default (slice) -}}
               {{- $own := false -}}
               {{- if reflect.IsMap . -}}
+                {{- with index . "oid" -}}
+                  {{- if in $e.prOids (printf "%v" .) -}}
+                    {{- $own = true -}}
+                  {{- end -}}
+                {{- end -}}
                 {{- with index . "associatedPullRequests" -}}
                   {{- range index . "nodes" | default (slice) -}}
                     {{- if reflect.IsMap . -}}

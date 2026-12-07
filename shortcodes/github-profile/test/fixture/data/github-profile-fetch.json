@@ -6,7 +6,7 @@
       "The snapshot envelope mirrors the snapshot query in the module partial github-profile/build-query.html, including its two aliased user blocks: core carries everything but the four per-repository lists, and byRepo carries those lists, each entry with the RepoFields selection (name, description, URL, stars, primary language, owner). The module's fetch.html grafts byRepo into core's contributionsCollection, exactly as it does with a live response.",
       "The person is fixture-dev. Every number on the card counts their own created work over the period: the commits they authored inside the pull requests they opened in the period (any state), plus their default-branch commits that no pull request they opened contains, plus pull requests opened, issues opened and reviews submitted. Over the window: 23 own commits in 9 pull requests (5 merged), 8 default-branch commits outside them, so 31 commits.",
       "Pull requests (window chain, connection totalCount 205 across three abbreviated pages -- the module bounds the chain by the first page's totalCount and follows hasNextPage, and never compares node counts with totalCount): #101 toolkit merged with one commit by maintainer-a beside two of their own; #102 toolkit open with 130 commits, whose second commit page (c-102-1) adds two more of their own and one by other-b; #7 parser closed; #55 pipeline, #3 gadget (one commit by solo-maintainer), #9 toolbelt and #12 docs-site merged; #4242 monolith and #31 rebase-lab open. Commits by other authors in their pull requests are not theirs and do not count.",
-      "History (default-branch commits of theirs, per repository, with up to five associated pull requests each): a commit tied to one of their own pull requests is already counted there and is skipped; a direct push (no pull request), a commit landed through somebody else's pull request, and a merge commit they made on somebody else's pull request each count. toolkit holds four such commits over two pages (h-toolkit-1), docs-site one, toolbelt two, parser one: 8.",
+      "History (default-branch commits of theirs, per repository, with up to five associated pull requests each): a commit tied to one of their own pull requests is already counted there and is skipped; a direct push (no pull request), a commit landed through somebody else's pull request, and a merge commit they made on somebody else's pull request each count. toolkit holds four such commits over two pages (h-toolkit-1), docs-site one, toolbelt two, parser one: 8. Every commit node, in the pull-request pages and the history pages alike, carries its object id. A fifth toolkit commit on the first page, landed through maintainer-b's pull request, carries the id of #101's first own commit: GitHub names maintainer-b's pull request alone, but #101 contains the commit, so it is already counted there and the history skips it by its id, and a third commit on h-toolkit-1 does the same with the first own commit of #102's second commit page, which keeps toolkit at four.",
       "Rollup over the window, by owner, commits / pull requests opened / issues opened / reviews: fixture-labs 14/3/18/96, open-fixture 4/2/4/22, mega-org 4/1/0/0, solo-maintainer 2/1/0/0, another-org 1/1/0/0, issue-only-org 0/0/1/0. The person's own repository (fixture-dev/toolbelt) counts in the headline and never forms a row. No two rows tie, and no row carries fewer commits than pull requests.",
       "The by-repository owners carry avatarUrl values with three deliberate gaps: solo-maintainer (the rollup placeholder subject) and both open-fixture entries in the commit list (the fill-from-a-later-list subject, since the rollup walks the commit list first). A real response nulls whole nodes rather than single scalars, so these deviations are the fixture's own, and the query-shape spec enumerates them.",
       "The snapshot grid covers the window: one short week of three zero-count cells (2025-01-02 to 2025-01-04, weekdays 4 to 6), as every explicit window starting mid-week produces, then 14 full weeks (2025-01-05 to 2025-04-12) holding 408 contributions on 63 active days. The trailing 12 days are active (current streak 12) and the longest run is 21 days. Every cell carries its weekday.",
@@ -3761,6 +3761,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "76f1be818e925cbc4bff9eee326484d8101cc644",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3770,6 +3771,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "7464f5e4e0c294b0b6133fe6084312e820091a9f",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3839,6 +3841,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "9a1b294e399ab3a455eed80529d59f73836492b7",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3848,6 +3851,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "15d426ffbfa541dac21a542d1806b7771cd9c26e",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3857,6 +3861,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "762176ee00276601ae560475e74a1bb341b23884",
                                   "author": {
                                     "user": {
                                       "login": "maintainer-a"
@@ -3888,6 +3893,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "5da7a1262e7fd58d285d8d0ab3a99b7aad33896f",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3897,6 +3903,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "07d4276d8da387b1320b98d10ca149b71180ef6f",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3906,6 +3913,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "60382e3e670983f1ad934da035e5d624e6036fea",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3915,6 +3923,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "e505cfc3a40acb77f07ff6bc8f195f9e3027959d",
                                   "author": {
                                     "user": {
                                       "login": "maintainer-a"
@@ -3946,6 +3955,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "b43f01338c94377338255016f7b0872f6836d84f",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -3955,6 +3965,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "4fc64caf525f784d61fbc3fd811a23123cf69f23",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4003,6 +4014,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "5ee004577a7999865a50ab33433b340829a241ac",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4034,6 +4046,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "fb0ee37e23ad712b50a523ce7d96e630f7027869",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4043,6 +4056,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "fbc0272584ea0cf643cee2baa4f397e41c443fa4",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4052,6 +4066,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "c7fab153ae6b4e64c6fdeb4982749f113f2702e6",
                                   "author": {
                                     "user": {
                                       "login": "solo-maintainer"
@@ -4083,6 +4098,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "a9f230c1eba677f267b6b7a45775216213873e81",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4092,6 +4108,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "8831135ab785f0a56a2f22e6959d7a4921c467ae",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4101,6 +4118,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "5fdea9856307d0f1d0b692b7d569ddc9e94fcf72",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4110,6 +4128,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "3bb5a7b9796a60a9f0b77333ff5c190300136586",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4158,6 +4177,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "b6797b2d69a2e8cb7f3d4a52b1750647caff971c",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4167,6 +4187,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "4c13103df7a229623f03ccdb2bbbc9989cea09d9",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4176,6 +4197,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "330f9af49db75e592891bb0399e38adeda5f687b",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4185,6 +4207,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "e91ecdf051b89dc252df5d64358d3d1c633d76ae",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4216,6 +4239,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "dfec178d09ea0022317ccd3a81a06dc2c17fd4cc",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4225,6 +4249,7 @@
                               },
                               {
                                 "commit": {
+                                  "oid": "0f72d0d334bfa42f808f2977b602e5f73a0ca4d1",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4256,6 +4281,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "dacee35315617db3b40cb07868ef426bfed7a30b",
                                   "author": {
                                     "user": {
                                       "login": "fixture-dev"
@@ -4328,6 +4354,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "5dca110bc6a24be82fb5e3cba1d84b0efd1e52d0",
                                   "author": {
                                     "user": {
                                       "login": "fixture-restricted"
@@ -4359,6 +4386,7 @@
                             "nodes": [
                               {
                                 "commit": {
+                                  "oid": "406e729d678d7e26758aa7985a8529f1dc3572dc",
                                   "author": {
                                     "user": {
                                       "login": "fixture-restricted"
@@ -4432,6 +4460,7 @@
               "nodes": [
                 {
                   "commit": {
+                    "oid": "e652952d4b905b576cbab59bfe14ad9bc06366bb",
                     "author": {
                       "user": {
                         "login": "fixture-dev"
@@ -4441,6 +4470,7 @@
                 },
                 {
                   "commit": {
+                    "oid": "e4923506ca3cad1eb9014b207625867ef1837db5",
                     "author": {
                       "user": {
                         "login": "fixture-dev"
@@ -4450,6 +4480,7 @@
                 },
                 {
                   "commit": {
+                    "oid": "1498a99d8a8dab961f28df64dbef5d2b636c9f3b",
                     "author": {
                       "user": {
                         "login": "other-b"
@@ -4477,12 +4508,14 @@
                   },
                   "nodes": [
                     {
+                      "oid": "e6c116dd6f37af67a8db6ee04e8328537286b91e",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
                       }
                     },
                     {
+                      "oid": "0b7c82a823a50aa788e7d0013251aed93f6b4b3d",
                       "associatedPullRequests": {
                         "totalCount": 1,
                         "nodes": [
@@ -4495,6 +4528,7 @@
                       }
                     },
                     {
+                      "oid": "4a446b719d6601d4dddcd1e779208f3be83123ad",
                       "associatedPullRequests": {
                         "totalCount": 1,
                         "nodes": [
@@ -4507,12 +4541,26 @@
                       }
                     },
                     {
+                      "oid": "c891004d68d60f7160bbf1e93b5c6d64574dccb6",
                       "associatedPullRequests": {
                         "totalCount": 1,
                         "nodes": [
                           {
                             "author": {
                               "login": "maintainer-a"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "oid": "9a1b294e399ab3a455eed80529d59f73836492b7",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "maintainer-b"
                             }
                           }
                         ]
@@ -4534,12 +4582,14 @@
                   },
                   "nodes": [
                     {
+                      "oid": "64f54589b3a9b414e7ebbf522d4712208683532c",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
                       }
                     },
                     {
+                      "oid": "19453d313eb81697343e8c2abab43fc5502cda47",
                       "associatedPullRequests": {
                         "totalCount": 2,
                         "nodes": [
@@ -4551,6 +4601,19 @@
                           {
                             "author": {
                               "login": "maintainer-a"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "oid": "e652952d4b905b576cbab59bfe14ad9bc06366bb",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "maintainer-b"
                             }
                           }
                         ]
@@ -4574,6 +4637,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "115f3546c1cc6277639223371cb898c52876fccc",
                       "associatedPullRequests": {
                         "totalCount": 1,
                         "nodes": [
@@ -4586,6 +4650,7 @@
                       }
                     },
                     {
+                      "oid": "a199bde5ea2950883d18ea8dda955f1b65789556",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4609,6 +4674,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "9ff6faf9e29c2aadc1906e6cb90f94aada2054d2",
                       "associatedPullRequests": {
                         "totalCount": 1,
                         "nodes": [
@@ -4654,18 +4720,21 @@
                   },
                   "nodes": [
                     {
+                      "oid": "5c15c05de99ba9af8a0697830eb6eedc8da076d0",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
                       }
                     },
                     {
+                      "oid": "8d06954a952afce033ea492701dacbc4fd59a460",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
                       }
                     },
                     {
+                      "oid": "16aaf7c4831984578c10666380d4a33956043a22",
                       "associatedPullRequests": {
                         "totalCount": 1,
                         "nodes": [
@@ -4695,6 +4764,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "410b3fcae34773b06c9a39efcbc20b200e044dac",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4718,6 +4788,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "b99f63b28f230ca82a46e8e2f0ba4687957f3b77",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4741,6 +4812,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "502414fe9060b311225b9c1fcbdd7baf3dee0204",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4764,6 +4836,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "417bbae470c3a7c361f51579e135ccacf58c2aa5",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4787,6 +4860,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "43f1a447df857a852b78df85202d5d2b342a5505",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4810,6 +4884,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "0950b8ebc2abbf5eae9c45d91840d894391bfa3f",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4833,6 +4908,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "9b25308d1a6fbf7fb4c2d326b11c8ec39a1de3cd",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4856,6 +4932,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "11a91fbe4072b82e5baf88f4c98d8400b2eef7a3",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4879,6 +4956,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "61e1156c5224361a50e8fd078185f09b959c7391",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4902,6 +4980,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "87287d4902bf3fce0a8d762f17e26674888e23e0",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4925,6 +5004,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "4ce7f511cf6afe2d5fa7db20823e48d5fd5ddb3d",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4948,6 +5028,7 @@
                   },
                   "nodes": [
                     {
+                      "oid": "438b010b2a67ef5d9142b93e566f3c0c86fa6061",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
@@ -4989,12 +5070,14 @@
                   },
                   "nodes": [
                     {
+                      "oid": "c9f951ef411a8abf074ce2a1204c8220590cdf62",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []
                       }
                     },
                     {
+                      "oid": "e69fbd0b409fd8e4bdb212b00ce3497f31883c97",
                       "associatedPullRequests": {
                         "totalCount": 1,
                         "nodes": [

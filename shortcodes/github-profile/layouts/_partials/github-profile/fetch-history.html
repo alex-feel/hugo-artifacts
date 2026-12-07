@@ -4,12 +4,16 @@
   somebody else's pull request, and the merge commits they made on one.
 
   Each repository's default branch is walked for the person's own commits
-  (history(author: {id})) over the period, and each commit carries up to five
-  associated pull requests with their authors. A commit tied to one of the
-  person's own pull requests is already counted with that pull request and is
-  skipped; every other commit counts once (github-profile/history-request.html
-  decodes a request). More than five associated pull requests was never
-  observed, so the first five decide.
+  (history(author: {id})) over the period. A commit already counted with one
+  of the person's pull requests is skipped: one whose object id is among the
+  commits of their pull requests in that repository, or one whose associated
+  pull requests -- up to five, with their authors -- include one of theirs.
+  The id catches a commit that also landed through somebody else's pull
+  request, which GitHub then names alone; the association catches a commit of
+  a pull request opened before the period, whose commits were never walked.
+  Every other commit counts once (github-profile/history-request.html decodes
+  a request). More than five associated pull requests was never observed, so
+  the first five decide.
 
   Ten repositories per request: 22 in one request were measured at 8.5
   seconds against GitHub's 10-second server limit, ten at about 6.5. Page 1
@@ -32,6 +36,8 @@
   - .uid (string)        The person's global node id.
   - .since (string)      The period's first second; "" under history "all".
   - .until (string)      The period's last second.
+  - .prOids (map)        "owner/name" -> the object ids of the commits counted
+                         with the person's pull requests in that repository.
   - .login (string)      The login as the call named it (cache key, warnings).
   - .apiLogin (string)   The login the snapshot returned.
   - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
@@ -67,7 +73,7 @@
   {{- $entries := slice -}}
   {{- range $batch.items -}}
     {{- $parts := split . "/" -}}
-    {{- $entries = $entries | append (dict "repo" . "owner" (index $parts 0) "name" (index $parts 1) "after" "") -}}
+    {{- $entries = $entries | append (dict "repo" . "owner" (index $parts 0) "name" (index $parts 1) "after" "" "prOids" (index $ctx.prOids . | default (slice))) -}}
   {{- end -}}
   {{- $page := partial "github-profile/history-request.html" (merge $base (dict "entries" $entries "page" 1)) -}}
   {{- if not $page.ok -}}
@@ -101,7 +107,7 @@
     {{- $entries := slice -}}
     {{- range $batch.items -}}
       {{- $parts := split . "/" -}}
-      {{- $entries = $entries | append (dict "repo" . "owner" (index $parts 0) "name" (index $parts 1) "after" (index $state .).cursor) -}}
+      {{- $entries = $entries | append (dict "repo" . "owner" (index $parts 0) "name" (index $parts 1) "after" (index $state .).cursor "prOids" (index $ctx.prOids . | default (slice))) -}}
     {{- end -}}
     {{- $page := partial "github-profile/history-request.html" (merge $base (dict "entries" $entries "page" $k)) -}}
     {{- if not $page.ok -}}

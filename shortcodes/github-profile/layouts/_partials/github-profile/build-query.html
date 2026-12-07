@@ -86,14 +86,15 @@
     the grid are short, and a site laying each week out as a seven-row
     column places a cell by its weekday rather than by its position.
   - The pull-request pages select, per pull request opened in the window,
-    its merged flag, its repository and owner, and the primary author of each
-    of its first 100 commits -- one rate-limit point per page of 100 pull
-    requests. A pull request with more than 100 commits continues through
-    pullRequestCommits, addressed by owner, name and number.
+    its merged flag, its repository and owner, and the object id and primary
+    author of each of its first 100 commits -- one rate-limit point per page
+    of 100 pull requests. A pull request with more than 100 commits continues
+    through pullRequestCommits, addressed by owner, name and number.
   - The history pages walk each repository's default branch for the
-    person's own commits (author: {id}) and select, per commit, up to five
-    associated pull requests with their authors: a commit tied to one of the
-    person's own pull requests is already counted there. Ten repositories per
+    person's own commits (author: {id}) and select, per commit, its object id
+    and up to five associated pull requests with their authors: a commit that
+    one of the person's own pull requests in the period contains, or that is
+    tied to one, is already counted there. Ten repositories per
     request keep one request well inside GitHub's 10-second server limit
     (22 repositories in one request were measured at 8.5 seconds).
 */}}
@@ -206,7 +207,7 @@
   {{- $page = `first: 100, after: $after` -}}
   {{- $variables = merge $variables (dict "after" .) -}}
 {{- end -}}
-{{- $query = printf `query GitHubProfilePullRequests(%s) { user(login: $login) { contributionsCollection(from: $from, to: $to) { pullRequestContributions(%s) { totalCount pageInfo { hasNextPage endCursor } nodes { pullRequest { number merged repository { nameWithOwner owner { login __typename } } commits(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { commit { author { user { login } } } } } } } } } } }` $declare $page -}}
+{{- $query = printf `query GitHubProfilePullRequests(%s) { user(login: $login) { contributionsCollection(from: $from, to: $to) { pullRequestContributions(%s) { totalCount pageInfo { hasNextPage endCursor } nodes { pullRequest { number merged repository { nameWithOwner owner { login __typename } } commits(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { commit { oid author { user { login } } } } } } } } } } }` $declare $page -}}
 
 {{- else -}}
 {{/* The aliased kinds: one block per entry, alias index = the entry's
@@ -240,9 +241,9 @@
   {{- if eq $kind "pullRequestCommits" -}}
     {{- $declare = $declare | append (printf `$num%d: Int!` $i) -}}
     {{- $variables = merge $variables (dict (printf "num%d" $i) (int $e.number)) -}}
-    {{- $blocks = $blocks | append (printf `p%d: repository(owner: $o%d, name: $n%d) { pullRequest(number: $num%d) { commits(first: 100%s) { pageInfo { hasNextPage endCursor } nodes { commit { author { user { login } } } } } } }` $i $i $i $i $after) -}}
+    {{- $blocks = $blocks | append (printf `p%d: repository(owner: $o%d, name: $n%d) { pullRequest(number: $num%d) { commits(first: 100%s) { pageInfo { hasNextPage endCursor } nodes { commit { oid author { user { login } } } } } } }` $i $i $i $i $after) -}}
   {{- else if eq $kind "history" -}}
-    {{- $blocks = $blocks | append (printf `r%d: repository(owner: $o%d, name: $n%d) { defaultBranchRef { target { ... on Commit { history(first: 100%s, author: {id: $uid}, %s) { totalCount pageInfo { hasNextPage endCursor } nodes { associatedPullRequests(first: 5) { totalCount nodes { author { login } } } } } } } } }` $i $i $i $after $dates) -}}
+    {{- $blocks = $blocks | append (printf `r%d: repository(owner: $o%d, name: $n%d) { defaultBranchRef { target { ... on Commit { history(first: 100%s, author: {id: $uid}, %s) { totalCount pageInfo { hasNextPage endCursor } nodes { oid associatedPullRequests(first: 5) { totalCount nodes { author { login } } } } } } } } }` $i $i $i $after $dates) -}}
   {{- else -}}
     {{- $blocks = $blocks | append (printf `c%d: repository(owner: $o%d, name: $n%d) { languages(first: 10, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name } } } defaultBranchRef { target { ... on Commit { denominator: history(first: 1, %s) { totalCount } } } } }` $i $i $i $dates) -}}
   {{- end -}}
