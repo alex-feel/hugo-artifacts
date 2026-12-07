@@ -78,8 +78,9 @@
 {{/* How a repository's bytes are attributed to the person, derived from the
      scope: "repository" (whole-repository byte counts, the owned set's
      documented basis) or "authorship-weighted" (each contributed
-     repository's bytes scaled by the person's share of its default-branch
-     commits). One value per scope, so a consumer reading the row can tell
+     repository's bytes scaled by the ratio of the person's own commits there
+     in the period to its default-branch commits by anyone over the period).
+     One value per scope, so a consumer reading the row can tell
      which attribution produced it without dating the module. */}}
 {{- $languageAttribution := "repository" -}}
 {{- if eq $languageScope "worked-in" -}}

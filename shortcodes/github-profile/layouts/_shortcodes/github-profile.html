@@ -19,9 +19,9 @@
     measures. "owned" (the person's own non-fork repositories, where
     repository byte counts approximate what they wrote) or "worked-in"
     (those plus the repositories they do not own and have own commits in,
-    in the period, each scaled by their share of its default-branch commits
-    in the period, so one large external repository cannot dominate the
-    row). The section
+    in the period, each scaled by the ratio of those own commits to the
+    repository's default-branch commits by anyone over the period, at most
+    1, so one large external repository cannot dominate the row). The section
     relabels itself under "worked-in", so the claim always matches the set,
     and the list's data-language-attribution attribute says how bytes were
     attributed. Default: "owned"

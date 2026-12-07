@@ -3,10 +3,11 @@
   worked-in language row weighs: the repositories the person does not own and
   has own commits in, in the period.
 
-  The row scales each repository's bytes by the person's share of its
-  default-branch commits in the same period, so this request carries each
-  repository's languages and, as the denominator, its default-branch commit
-  count by anyone over the period (history(first: 1, since, until), or up to
+  The row scales each repository's bytes by the ratio of the person's own
+  commits there in the period to the repository's default-branch commits by
+  anyone over the same period, so this request carries each repository's
+  languages and, as the denominator, its default-branch commit count by
+  anyone over the period (history(first: 1, since, until), or up to
   the build day under history "all"). Ten repositories per request.
 
   Any request that fails after its retries, that GitHub refuses as a whole

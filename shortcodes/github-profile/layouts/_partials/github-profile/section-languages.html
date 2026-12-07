@@ -18,7 +18,8 @@
   magnitude on a real profile. data-language-attribution says how each
   repository's bytes were attributed to the person -- "repository" (whole
   byte counts, the owned set's basis) or "authorship-weighted" (contributed
-  repositories scaled by the person's share of default-branch commits) --
+  repositories scaled by the ratio of the person's own commits there to the
+  repository's default-branch commits by anyone over the period) --
   so a consumer can also tell WEIGHTED numbers from whole-repository ones.
 
   The two rows differ in time too. Owned shares are today's byte counts of
