@@ -65,12 +65,25 @@ function rows(html) {
 const hasRank = (html) => element(html, 'github-profile__rank') !== null;
 const hasLanguages = (html) => element(html, 'github-profile__languages') !== null;
 
+// After a failed or withheld work request the list carries neither its owner
+// count nor a remainder note: an owner known only through the person's commits
+// drops out of the rows while its commit count is unknown, so both would rest
+// on counts the failure left incomplete. The capped pr-commits page is the one
+// whose note the cap would otherwise render.
+function assertNoRollupCount(html) {
+  const list = element(html, 'github-profile__org-rollup');
+  assert.equal(attrValue(list.openTag, 'data-total'), null, 'the list carries no owner count');
+  const section = element(html, 'github-profile__section--org-rollup');
+  assert.equal(element(section.inner, 'github-profile__more'), null, 'and no remainder note');
+}
+
 // After a failed work request no row carries commits or a total, and the rows
 // sort by the numbers they show: fixture-labs 117 (3 + 18 + 96), open-fixture
-// 28, then four rows of 1 each, whose order among equals is not asserted.
-function assertNoRowCommits(html) {
+// 28, then four rows of 1 each, whose order among equals is not asserted. A
+// page capping the rollup (limit) keeps the first rows of that order.
+function assertNoRowCommits(html, limit = 0) {
   const found = rows(html);
-  assert.equal(found.length, 6);
+  assert.equal(found.length, limit || 6);
   for (const row of found) {
     assert.equal(row.commits, null, `${row.org}: no data-commits`);
     assert.equal(row.total, null, `${row.org}: no data-total`);
@@ -80,13 +93,16 @@ function assertNoRowCommits(html) {
     found.slice(0, 2).map((r) => r.org),
     ['fixture-labs', 'open-fixture'],
   );
-  assert.deepEqual(
-    found
-      .slice(2)
-      .map((r) => r.org)
-      .sort(),
-    ['another-org', 'issue-only-org', 'mega-org', 'solo-maintainer'],
-  );
+  if (!limit) {
+    assert.deepEqual(
+      found
+        .slice(2)
+        .map((r) => r.org)
+        .sort(),
+      ['another-org', 'issue-only-org', 'mega-org', 'solo-maintainer'],
+    );
+  }
+  assertNoRollupCount(html);
 }
 
 test('[failure] a failed pull-request page omits every commit-derived number and the merged count', () => {
@@ -117,7 +133,8 @@ test('[failure] a failed commit page omits the same numbers, and no history requ
   assert.equal(m['prs-merged'], 5);
   assert.ok(!hasRank(html));
   assert.ok(!hasLanguages(html));
-  assertNoRowCommits(html);
+  // org-rollup-limit="2": the top two rows, with no note about the four cut.
+  assertNoRowCommits(html, 2);
 });
 
 test('[failure] a failed worked-in request omits only the language row', () => {
@@ -147,6 +164,7 @@ test('[failure] a withheld repository omits its owner commits alone', () => {
     ],
     'fixture-labs sorts by the 117 it shows',
   );
+  assertNoRollupCount(html);
 });
 
 test('[failure] a failed yearly request falls back to the last 12 months, labeled', () => {
@@ -193,6 +211,9 @@ test('[failure] a failed yearly request falls back to the last 12 months, labele
       ['issue-only-org', '0', '1'],
     ],
   );
+  // The fallback's commit counts are complete, so the owner count stays.
+  const list = element(html, 'github-profile__org-rollup');
+  assert.equal(attrValue(list.openTag, 'data-total'), '6');
 });
 
 test('[failure] a failed pull-request chain stops the later chains', () => {

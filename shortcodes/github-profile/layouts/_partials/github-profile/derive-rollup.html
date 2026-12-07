@@ -14,7 +14,13 @@
   When a commit count is unavailable -- every owner's after a failed work
   request, a withheld entry's owner's alone -- the row carries no commits and
   no total, because the total would silently drop them; such rows sort and
-  cap by the sum of the numbers they do show.
+  cap by the sum of the numbers they do show. The owner count is then
+  incomplete too: an owner known only through the person's commits has
+  nothing else to show and drops out of the rows while its commit count is
+  unknown, so the count of owners and the remainder note built from it would
+  both rest on the missing counts. orgRollupComplete says whether every kept
+  owner's commit count is available, and the renderer publishes neither
+  number when it is not.
 
   Under orgRollupOwners "organizations" only Organization-typed owners enter
   the grouping at all -- an owner node that resolved without its __typename is
@@ -38,7 +44,10 @@
                          "reviews" "shown" "commitsAvailable", plus "commits"
                          and "total" when commitsAvailable) per owner, sorted
                          by shown descending and capped at orgRollupLimit.
-  - orgRollupTotal (int) The owner count before the cap.
+  - orgRollupTotal (int) The owner count before the cap; meaningful only when
+                         orgRollupComplete.
+  - orgRollupComplete (bool) Every kept owner's commit count is available, so
+                         orgRollupTotal counts every owner the period holds.
 */}}
 
 {{- $login := .login -}}
@@ -89,8 +98,12 @@
 {{- end -}}
 
 {{- $orgRollup := slice -}}
+{{- $complete := not $commits.allUnavailable -}}
 {{- range $ownerLogin, $entry := $roll -}}
   {{- $available := and (not $commits.allUnavailable) (not (in $commits.unavailableOwners $ownerLogin)) -}}
+  {{- if not $available -}}
+    {{- $complete = false -}}
+  {{- end -}}
   {{- $shown := add $entry.issues $entry.prs $entry.reviews -}}
   {{- $row := merge $entry (dict "commitsAvailable" $available) -}}
   {{- if $available -}}
@@ -111,4 +124,4 @@
   {{- $orgRollup = first .orgRollupLimit $orgRollup -}}
 {{- end -}}
 
-{{- return (dict "orgRollup" $orgRollup "orgRollupTotal" $orgRollupTotal) -}}
+{{- return (dict "orgRollup" $orgRollup "orgRollupTotal" $orgRollupTotal "orgRollupComplete" $complete) -}}

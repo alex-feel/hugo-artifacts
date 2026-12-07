@@ -6,6 +6,6 @@ github_profile_fixture_forbid:
   - 'GitHubProfileCodeRepositories'
 ---
 
-The first history request answers HTTP 200 with its first repository (fixture-labs/toolkit) null and one NOT_FOUND error, the shape GitHub returns for a repository it will not resolve. That owner's commits and the headline commit count are omitted, while the other owners' commits stay complete.
+The first history request answers HTTP 200 with its first repository (fixture-labs/toolkit) null and one NOT_FOUND error, the shape GitHub returns for a repository it will not resolve. That owner's commits, the headline commit count and the rollup list's owner count are omitted, while the other owners' commits stay complete.
 
 {{< github-profile user="fixture-dev" sections="headline,org-rollup,languages" language-scope="worked-in" merged-prs="true" show-rank="true" avatar="none" >}}
