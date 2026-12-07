@@ -1,0 +1,45 @@
+{{/*
+  TEST SEAM, mounted only by the canned build (fixture/canned.toml). It shadows
+  the module's single network attempt -- the one partial that calls
+  resources.GetRemote -- and answers from the record below instead, so the
+  module's real fetch.html, its retry loop and its normalization run exactly as
+  they would against GitHub while nothing leaves the machine.
+
+  It returns fetch-once.html's own success contract: ok, value (the decoded
+  JSON object), statusCode, headers, errorClass, errorMessage and
+  waitHintSeconds. A URL nothing is canned for fails the build with errorf
+  naming it, so a request the module starts sending cannot pass unanswered.
+
+  pushed_at is the fixed 2023-01-27T10:00:00Z that the home layout's time
+  probes also use, which makes every label this record produces a build-time
+  constant the spec can compare against.
+*/}}
+
+{{- $answers := dict
+  "https://api.github.com/repos/canned-owner/canned-repo" (dict
+    "name" "canned-repo"
+    "description" "A repository record the canned build answers with."
+    "stargazers_count" 5
+    "forks_count" 2
+    "subscribers_count" 1
+    "language" "Go"
+    "license" (dict "spdx_id" "MIT")
+    "topics" (slice)
+    "pushed_at" "2023-01-27T10:00:00Z"
+  )
+-}}
+
+{{- $value := index $answers .url -}}
+{{- if not $value -}}
+  {{- errorf "[smoke canned seam] github-repo requested %q, which the canned build holds no answer for" .url -}}
+{{- end -}}
+
+{{- return (dict
+  "ok" true
+  "value" $value
+  "statusCode" 200
+  "headers" (dict)
+  "errorClass" ""
+  "errorMessage" ""
+  "waitHintSeconds" 0
+) -}}

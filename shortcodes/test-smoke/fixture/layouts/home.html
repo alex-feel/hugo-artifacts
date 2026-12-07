@@ -81,6 +81,14 @@
   <div id="time-probe-ax-revised">{{ partial "arxiv-paper/revised.html" (dict "published" "2020-01-01T00:00:00Z" "updated" $fixed "mode" "date") }}</div>
   <div id="time-probe-ax-revised-none">{{ partial "arxiv-paper/revised.html" (dict "published" "2020-01-01T00:00:00Z" "updated" $fixed "mode" "none") }}</div>
   <div id="time-probe-ax-revised-equal">{{ partial "arxiv-paper/revised.html" (dict "published" $fixed "updated" $fixed "mode" "date") }}</div>
+  {{/* The relative label of the fixed date, which the canned build's records
+       carry as their timestamp: what a call passing the display parameter as
+       "relative" must publish there. It moves with the build's clock, so the
+       canned-build spec compares against this value instead of a literal. */}}
+  <div id="canned-relative-probe"
+       data-gr="{{ partial "github-repo/time-label.html" (dict "iso" $fixed "mode" "relative") }}"
+       data-hf="{{ partial "hf-space/time-label.html" (dict "iso" $fixed "mode" "relative") }}"
+       data-ax="{{ partial "arxiv-paper/time-label.html" (dict "iso" $fixed "mode" "relative") }}"></div>
   {{/* Variant-partial probes: each module's time-bearing variant rendered
        from a synthetic data dict, which is the only way any build in this
        repository executes the hf-space and arxiv-paper hero templates at all

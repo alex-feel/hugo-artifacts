@@ -32,6 +32,10 @@
 //     instead of .InnerDeindent turns its nested list into a code block, so
 //     normalizing the indentation to the two spaces MD007 wants would delete
 //     the test.
+//   - shortcodes/test-smoke/fixture/canned/content/ is Markdown test DATA of
+//     the same kind: shortcode calls whose url argument markdownlint reads as
+//     a bare URL (MD034). Prettier leaves it unchanged, so it is excluded
+//     here only.
 //   - modules/agent-readiness/test/fixture-origin/ is the Agent Skills
 //     fixture ORIGIN corpus: Markdown test DATA served over HTTP to the
 //     module's own fetcher (paralleling the .prettierignore exclusion).
@@ -72,6 +76,7 @@
     "modules/agent-readiness/test/fixture-widgets/content/**",
     "modules/agent-readiness/test/fixture-origin/**",
     "shortcodes/test-smoke/fixture/content/**",
+    "shortcodes/test-smoke/fixture/canned/content/**",
     "shortcodes/accordion/test/fixture/content/**",
     "**/layouts/**/*.md",
     "**/test-results/**",

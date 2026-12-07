@@ -7,8 +7,10 @@
 // phrase carries sub-day precision: the relative ladder starts at "today" and
 // counts calendar days, every shown label sits inside a <time> element whose
 // datetime attribute carries the raw ISO 8601 value, and the display mode
-// parameter offers "relative", "date" (localized absolute date, never stale)
-// and "none" (no element).
+// parameter offers "date" (localized absolute date, never stale), "relative"
+// and "none" (no element). Which mode a call without the parameter gets is
+// the entry template's to decide, so 04-display-mode-default.spec.js locks it
+// through real shortcode calls in the canned build.
 //
 // WHY IT ASSERTS AGAINST PROBES RATHER THAN THE LIVE WIDGETS. The widgets'
 // timestamps come from remote APIs, so their exact labels are environment,

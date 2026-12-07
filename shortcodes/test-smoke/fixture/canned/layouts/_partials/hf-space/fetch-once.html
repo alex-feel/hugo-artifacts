@@ -1,0 +1,45 @@
+{{/*
+  TEST SEAM, mounted only by the canned build (fixture/canned.toml). It shadows
+  the module's single network attempt -- the one partial that calls
+  resources.GetRemote -- and answers from the record below instead, so the
+  module's real fetch.html, its retry loop and its normalization run exactly as
+  they would against the Hugging Face Hub while nothing leaves the machine.
+
+  It returns fetch-once.html's own success contract: ok, value (the decoded
+  JSON object), statusCode, headers, errorClass, errorMessage and
+  waitHintSeconds. A URL nothing is canned for fails the build with errorf
+  naming it, so a request the module starts sending cannot pass unanswered.
+
+  lastModified is the fixed 2023-01-27T10:00:00Z that the home layout's time
+  probes also use, which makes every label this record produces a build-time
+  constant the spec can compare against.
+*/}}
+
+{{- $answers := dict
+  "https://huggingface.co/api/spaces/canned-owner/canned-space?expand[]=cardData&expand[]=runtime&expand[]=likes&expand[]=sdk&expand[]=lastModified&expand[]=tags&expand[]=author" (dict
+    "cardData" (dict
+      "title" "Canned Space"
+      "emoji" ""
+      "short_description" "A Space record the canned build answers with."
+    )
+    "sdk" "gradio"
+    "likes" 5
+    "lastModified" "2023-01-27T10:00:00Z"
+    "tags" (slice)
+  )
+-}}
+
+{{- $value := index $answers .url -}}
+{{- if not $value -}}
+  {{- errorf "[smoke canned seam] hf-space requested %q, which the canned build holds no answer for" .url -}}
+{{- end -}}
+
+{{- return (dict
+  "ok" true
+  "value" $value
+  "statusCode" 200
+  "headers" (dict)
+  "errorClass" ""
+  "errorMessage" ""
+  "waitHintSeconds" 0
+) -}}
