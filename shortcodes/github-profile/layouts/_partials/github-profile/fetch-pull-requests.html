@@ -33,10 +33,11 @@
   - .apiLogin (string)   The login the snapshot returned.
   - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
   - .position (text.Position) The shortcode call position, for the warnings.
-  - .commitOnly, .rollupOwners (slice) github-profile/commit-only-repos.html
-                         and github-profile/rollup-owners.html over the
-                         period, so each warning lists the numbers the card
-                         omits (github-profile/work-omission.html).
+  - .commitOnly, .commitOnlyOwners (slice)
+                         github-profile/commit-only-repos.html and the
+                         .commitOnly owners of github-profile/rollup-owners.html
+                         over the period, so each warning lists the numbers
+                         the card omits (github-profile/work-omission.html).
 
   Returns (dict):
   - .failed (bool)       A request failed after its retries; nothing was sent
@@ -50,7 +51,7 @@
 */}}
 
 {{- $ctx := . -}}
-{{- $req := dict "login" .login "apiLogin" .apiLogin "token" .token "tokenFp" .tokenFp "day" .day "position" .position "commitOnly" .commitOnly "rollupOwners" .rollupOwners -}}
+{{- $req := dict "login" .login "apiLogin" .apiLogin "token" .token "tokenFp" .tokenFp "day" .day "position" .position "commitOnly" .commitOnly "commitOnlyOwners" .commitOnlyOwners -}}
 {{- $records := slice -}}
 {{- $failed := false -}}
 {{- $pagesOk := true -}}
@@ -135,7 +136,7 @@
       ) -}}
       {{- if not $res.answered -}}
         {{- $failed = true -}}
-        {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" $ctx.commitOnly "rollupOwners" $ctx.rollupOwners "all" true) -}}
+        {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" $ctx.commitOnly "commitOnlyOwners" $ctx.commitOnlyOwners "all" true) -}}
         {{- if $res.hostDown -}}
           {{- warnf "[github-profile] Skipping commit page %d of %d pull request(s) (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting %s. See %s" $k (len $names) (delimit $names ", ") $ctx.login $omission.clause $ctx.position -}}
         {{- else -}}
@@ -177,7 +178,7 @@
         {{- end -}}
       {{- end -}}
       {{- if gt (len $nulled) 0 -}}
-        {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" $ctx.commitOnly "rollupOwners" $ctx.rollupOwners "repos" $nulledRepos) -}}
+        {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" $ctx.commitOnly "commitOnlyOwners" $ctx.commitOnlyOwners "repos" $nulledRepos) -}}
         {{- warnf "[github-profile] GitHub withheld %d of %d entries (%s) in the pull-request commit request for user %q (message: %q). Omitting %s. See %s" (len $nulled) (len $names) (delimit $nulled ", ") $ctx.login ($res.message | default "no error detail") $omission.clause $ctx.position -}}
       {{- end -}}
       {{- $next := slice -}}

@@ -8,8 +8,12 @@
 // explaining the difference. So every list carries its true total in
 // data-total, and a visible localized "and N more" note follows exactly when
 // the rendered rows fall short of it. The one exception is the rollup after a
-// failed or withheld work request, whose owner count is unknown: it carries
-// neither, which 18-failure-arms.spec.js asserts.
+// failed or withheld work request that leaves the commit count of an owner
+// known only through the person's commits incomplete: that owner drops out of
+// the rows, so the owner count is unknown and the list carries neither, which
+// 18-failure-arms.spec.js asserts. Every other failure keeps both, because
+// each owner keeps its row through the pull requests, issues or reviews it
+// shows while its commits are omitted.
 //
 // The contributed list's total is the number of distinct repositories the
 // person contributed to in the period -- the headline's external repositories
@@ -20,6 +24,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BUILDS,
+  FAILURE_BUILD,
   page,
   element,
   elementsByClass,
@@ -65,6 +70,43 @@ function truncationSurfaces(sec, listClass, itemClass, token) {
   }
   return {list, rows, notes, total: Number(total)};
 }
+
+// Failure pages whose every rollup owner keeps its row while some commit
+// counts are omitted, as [page, owner count, rows, remainder note or null]:
+// fixture-dev's six owners each show pull requests, issues or reviews;
+// pr-commits caps them at two. fixture-peer's one owner shows a pull request.
+// On mixed-pr-commits-withheld-rollup, other-org's count is the incomplete one
+// and it shows an issue and a pull request, while mixed-org, known through
+// commits alone, has a complete count; the cap keeps one of the two.
+const KEPT_ROLLUP_COUNTS = [
+  ['pr-page', 6, 6, null],
+  ['history', 6, 6, null],
+  ['pr-commits', 6, 2, 'and 4 more'],
+  ['withheld', 6, 6, null],
+  ['history-refused', 6, 6, null],
+  ['pr-commits-refused', 6, 6, null],
+  ['pr-page-refused', 6, 6, null],
+  ['peer-history', 1, 1, null],
+  ['mixed-pr-commits-withheld-rollup', 2, 1, 'and 1 more'],
+];
+
+test('[failure] a failure that leaves every rollup owner its row keeps the owner count and the note', () => {
+  for (const [name, total, rowCount, note] of KEPT_ROLLUP_COUNTS) {
+    const found = truncationSurfaces(
+      section(FAILURE_BUILD.dir, `${name}/index.html`, 'org-rollup'),
+      'github-profile__org-rollup',
+      'github-profile__org-roll',
+      'org-rollup',
+    );
+    assert.equal(found.total, total, `${name}: the owner count`);
+    assert.equal(found.rows.length, rowCount, `${name}: the rows`);
+    assert.deepEqual(
+      found.notes.map((n) => textOf(n.inner)),
+      note === null ? [] : [note],
+      `${name}: the remainder note`,
+    );
+  }
+});
 
 for (const build of BUILDS) {
   test(`[${build.name}] the home rollup renders every canned owner and keeps quiet`, () => {

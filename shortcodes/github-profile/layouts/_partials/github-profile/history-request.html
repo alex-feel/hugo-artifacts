@@ -14,7 +14,7 @@
                          commits counted with the person's pull requests there.
   - .page (int)          The page number, for the warning.
   - .uid, .since, .until, .login, .apiLogin, .token, .tokenFp, .day,
-    .position, .commitOnly, .rollupOwners: As github-profile/fetch-history.html
+    .position, .commitOnly, .commitOnlyOwners: As github-profile/fetch-history.html
     takes them.
 
   A response with no data object (GitHub refusing the whole request, as it
@@ -97,11 +97,11 @@
     {{- end -}}
   {{- end -}}
   {{- if gt (len $nulled) 0 -}}
-    {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" .commitOnly "rollupOwners" .rollupOwners "repos" $nulled) -}}
+    {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" .commitOnly "commitOnlyOwners" .commitOnlyOwners "repos" $nulled) -}}
     {{- warnf "[github-profile] GitHub withheld %d of %d entries (%s) in the default-branch history request for user %q (message: %q). Omitting %s. See %s" (len $nulled) (len $names) (delimit $nulled ", ") .login ($res.message | default "no error detail") $omission.clause .position -}}
   {{- end -}}
 {{- else -}}
-  {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" .commitOnly "rollupOwners" .rollupOwners "all" true) -}}
+  {{- $omission := partial "github-profile/work-omission.html" (dict "commitOnly" .commitOnly "commitOnlyOwners" .commitOnlyOwners "all" true) -}}
   {{- if $res.hostDown -}}
     {{- warnf "[github-profile] Skipping default-branch history page %d for %d repositories (%s) of user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting %s. See %s" .page (len $names) (delimit $names ", ") .login $omission.clause .position -}}
   {{- else -}}

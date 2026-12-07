@@ -10,6 +10,6 @@ outputs:
   - 'markdown'
 ---
 
-The second commit page of #102 answers HTTP 502 on every attempt, and no history request follows it. The rollup keeps its top two rows and states neither its owner count nor how many rows the cap cut, because an owner known only through the person's commits would drop out of the rows while its commit count is unknown; the warning names both omissions.
+The second commit page of #102 answers HTTP 502 on every attempt, and no history request follows it. The rollup rows lose their commits, and every owner keeps its row through the pull requests, issues or reviews it shows, so the list keeps its top two rows, states its owner count and names the four rows the cap cut; the warning leaves both numbers out.
 
 {{< github-profile user="fixture-dev" sections="headline,org-rollup,languages" org-rollup-limit="2" language-scope="worked-in" merged-prs="true" show-rank="true" avatar="none" >}}

@@ -5,10 +5,17 @@
   Organization-typed owners count -- an owner node that resolved without its
   __typename is dropped too, because the filter keeps only what it can prove.
 
+  Among them, the owners known through the person's commits alone: none of
+  their repositories is on the period's issue, pull-request or review list.
+  Every other owner forms a row whatever its commit count, through the
+  numbers those lists give it, while one of these forms a row only when its
+  commit count is above zero, so it drops out of the rows while that count
+  is incomplete.
+
   github-profile/derive-rollup.html groups the period's work by exactly these
-  owners, and github-profile/work-omission.html decides from the same set
-  whether an incomplete commit count omits the rollup's owner count, for the
-  card and for the warnings alike.
+  owners, and github-profile/work-omission.html decides from the owners
+  known through commits alone whether an incomplete commit count leaves the
+  rollup's owner count unknown, for the card and for the warnings alike.
 
   Context expectations:
   - .lists (dict)        The period's by-repository lists, keyed commit,
@@ -17,25 +24,40 @@
   - .orgRollupOwners (string) "organizations" keeps organizations only; any
                          other value keeps every owner.
 
-  Returns: a slice of owner logins, each once, in the order the lists name
-  them (commit, issue, pull request, review).
+  Returns (dict):
+  - .owners (slice)      Owner logins, each once, in the order the lists name
+                         them (commit, issue, pull request, review).
+  - .commitOnly (slice)  The owners among them on no list but the commit
+                         list, in the same order.
 */}}
 
 {{- $login := .login -}}
 {{- $organizationsOnly := eq .orgRollupOwners "organizations" -}}
 {{- $owners := slice -}}
+{{- $listed := slice -}}
 {{- range $key := slice "commit" "issue" "pr" "review" -}}
   {{- range index $.lists $key | default (slice) -}}
     {{- with index . "repository" -}}
       {{- with index . "owner" -}}
         {{- $ownerLogin := printf "%v" (or (index . "login") "") -}}
         {{- $ownerType := printf "%v" (or (index . "__typename") "") -}}
-        {{- if and $ownerLogin (ne $ownerLogin $login) (or (not $organizationsOnly) (eq $ownerType "Organization")) (not (in $owners $ownerLogin)) -}}
-          {{- $owners = $owners | append $ownerLogin -}}
+        {{- if and $ownerLogin (ne $ownerLogin $login) (or (not $organizationsOnly) (eq $ownerType "Organization")) -}}
+          {{- if not (in $owners $ownerLogin) -}}
+            {{- $owners = $owners | append $ownerLogin -}}
+          {{- end -}}
+          {{- if and (ne $key "commit") (not (in $listed $ownerLogin)) -}}
+            {{- $listed = $listed | append $ownerLogin -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- $commitOnly := slice -}}
+{{- range $owners -}}
+  {{- if not (in $listed .) -}}
+    {{- $commitOnly = $commitOnly | append . -}}
+  {{- end -}}
+{{- end -}}
 
-{{- return $owners -}}
+{{- return (dict "owners" $owners "commitOnly" $commitOnly) -}}

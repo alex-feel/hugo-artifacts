@@ -14,14 +14,16 @@
   When a commit count is unavailable -- every owner's after a failed work
   request, a withheld entry's owner's alone -- the row carries no commits and
   no total, because the total would silently drop them; such rows sort and
-  cap by the sum of the numbers they do show. The owner count is then
-  incomplete too: an owner known only through the person's commits has
-  nothing else to show and drops out of the rows while its commit count is
-  unknown, so the count of owners and the remainder note built from it would
-  both rest on the missing counts. orgRollupComplete says whether the owner
-  count is complete, as github-profile/work-omission.html decides it for the
-  card and the warnings alike: it is not after a failed work request or any
-  withheld entry, and the renderer then publishes neither number.
+  cap by the sum of the numbers they do show. An owner known only through the
+  person's commits has nothing else to show and drops out of the rows while
+  its commit count is unknown, so when such an owner's count is unavailable,
+  the count of owners and the remainder note built from it would both rest on
+  the missing count. orgRollupComplete says whether the owner count is
+  complete, as github-profile/work-omission.html decides it for the card and
+  the warnings alike, and the renderer publishes neither number when it is
+  not; an owner with pull requests, issues or reviews in the period keeps its
+  row whatever its commits, so its unavailable count leaves the owner count
+  complete.
 
   The owners are github-profile/rollup-owners.html's: under orgRollupOwners
   "organizations" only Organization-typed owners enter the grouping at all,
@@ -52,9 +54,10 @@
 */}}
 
 {{- $commits := .commits -}}
-{{- $owners := partial "github-profile/rollup-owners.html" (dict "lists" .lists "login" .login "orgRollupOwners" .orgRollupOwners) -}}
+{{- $kept := partial "github-profile/rollup-owners.html" (dict "lists" .lists "login" .login "orgRollupOwners" .orgRollupOwners) -}}
+{{- $owners := $kept.owners -}}
 {{- $omission := partial "github-profile/work-omission.html" (dict
-  "rollupOwners" $owners
+  "commitOnlyOwners" $kept.commitOnly
   "all" $commits.allUnavailable
   "repos" $commits.unavailableRepos
 ) -}}

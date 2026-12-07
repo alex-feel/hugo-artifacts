@@ -20,12 +20,15 @@
     repository from the issue, pull-request or review lists belongs whatever
     the commit counts say, so a card whose every commit-list repository is
     also on one of those lists keeps its footprint after any failure.
-  - The rollup list's owner count and remainder note rest on every owner's
-    commit count, because an owner known only through the person's commits
-    drops out of the rows while its count is unknown. So after any failed or
-    withheld work request the card publishes neither, whenever the period
-    holds an owner the rollup keeps (github-profile/rollup-owners.html); a
-    period holding none has no owner count to omit.
+  - The rollup list's owner count and remainder note rest on the commit
+    counts of the owners the rollup keeps that are known through the person's
+    commits alone (github-profile/rollup-owners.html): such an owner forms a
+    row only when its commits are above zero, so it drops out of the rows
+    while its count is incomplete, and the owner count is unknown. The card
+    then publishes neither. Every other owner keeps its row through its pull
+    requests, issues or reviews, so a failure that leaves only their counts
+    incomplete -- or a period with no owner known through commits alone --
+    keeps both.
 
   github-profile/derive-repos.html asks this partial whether to omit the
   footprint, github-profile/derive-rollup.html whether to omit the owner
@@ -38,8 +41,8 @@
   Context expectations:
   - .commitOnly (slice)  The return value of github-profile/commit-only-repos.html.
                          Optional.
-  - .rollupOwners (slice) The return value of github-profile/rollup-owners.html.
-                         Optional.
+  - .commitOnlyOwners (slice) The .commitOnly owners of
+                         github-profile/rollup-owners.html. Optional.
   - .all (bool)          No commit count is complete: the work requests were
                          not sent, the commit lists were withheld, or a work
                          request failed and the rest were not sent.
@@ -64,6 +67,15 @@
 
 {{- $repos := .repos | default (slice) -}}
 {{- $incomplete := or .all (gt (len $repos) 0) -}}
+{{/* The owner is the part of nameWithOwner before the slash, each named once,
+     in the order its repositories came. */}}
+{{- $repoOwners := slice -}}
+{{- range $repos -}}
+  {{- $owner := index (split . "/") 0 -}}
+  {{- if not (in $repoOwners $owner) -}}
+    {{- $repoOwners = $repoOwners | append $owner -}}
+  {{- end -}}
+{{- end -}}
 
 {{- $footprint := false -}}
 {{- range .commitOnly | default (slice) -}}
@@ -71,7 +83,12 @@
     {{- $footprint = true -}}
   {{- end -}}
 {{- end -}}
-{{- $rollup := and $incomplete (gt (len (.rollupOwners | default (slice))) 0) -}}
+{{- $rollup := false -}}
+{{- range .commitOnlyOwners | default (slice) -}}
+  {{- if or $.all (in $repoOwners .) -}}
+    {{- $rollup = true -}}
+  {{- end -}}
+{{- end -}}
 
 {{- $clause := "" -}}
 {{- if $incomplete -}}
@@ -82,16 +99,7 @@
       {{- $parts = $parts | append "the merged count" -}}
     {{- end -}}
   {{- else -}}
-    {{/* The owner is the part of nameWithOwner before the slash, each named
-         once, in the order its repositories came. */}}
-    {{- $owners := slice -}}
-    {{- range $repos -}}
-      {{- $owner := index (split . "/") 0 -}}
-      {{- if not (in $owners $owner) -}}
-        {{- $owners = $owners | append $owner -}}
-      {{- end -}}
-    {{- end -}}
-    {{- $parts = $parts | append (printf "the commit counts of %s" (delimit $owners ", ")) "the headline commit count" -}}
+    {{- $parts = $parts | append (printf "the commit counts of %s" (delimit $repoOwners ", ")) "the headline commit count" -}}
   {{- end -}}
   {{- if $footprint -}}
     {{- $parts = $parts | append "the external repositories and organizations" "the contributed list" -}}

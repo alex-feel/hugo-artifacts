@@ -49,27 +49,25 @@ const WINDOW_REPOS =
   'fixture-labs/toolkit, fixture-labs/docs-site, another-org/pipeline, open-fixture/rebase-lab, fixture-dev/toolbelt, open-fixture/parser';
 const MEMBERS =
   'another-org/pipeline, fixture-labs/docs-site, fixture-labs/toolkit, mega-org/monolith, open-fixture/parser, open-fixture/rebase-lab, solo-maintainer/gadget';
-// A failure leaves a commit count incomplete, so the rollup list publishes
-// neither its owner count nor its remainder note whenever the period holds an
-// owner the call's org-rollup-owners keeps; every warning of such a card names
-// them.
-const ROLLUP = "the rollup list's owner count and remainder note";
-const WORK_OMITTED = `Skipping the remaining work requests and omitting every commit count, ${ROLLUP}, the activity score and the worked-in language row.`;
-// The same, on a card whose footprint holds a repository through its commits
-// alone: a failure leaves that repository's place unknown, so the warning names
-// the footprint the card omits with it.
-const WORK_AND_FOOTPRINT_OMITTED = `Skipping the remaining work requests and omitting every commit count, the external repositories and organizations, the contributed list, ${ROLLUP}, the activity score and the worked-in language row.`;
-// The same, on a card whose rollup keeps no owner of the period at all, so it
-// has no owner count to omit.
-const WORK_WITHOUT_ROLLUP_OMITTED =
+const WORK_OMITTED =
   'Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row.';
+// A rollup owner known only through the person's commits drops out of the
+// rows while its commit count is incomplete, so the rollup list then publishes
+// neither its owner count nor its remainder note, and the warning names them.
+// fixture-wide's and fixture-mixed's only such owner also owns the
+// repositories their footprint holds through commits alone, so those warnings
+// name the footprint the card omits with them.
+const ROLLUP = "the rollup list's owner count and remainder note";
+const WORK_AND_FOOTPRINT_OMITTED = `Skipping the remaining work requests and omitting every commit count, the external repositories and organizations, the contributed list, ${ROLLUP}, the activity score and the worked-in language row.`;
+const MIXED_WITHHELD = `[github-profile] GitHub withheld 1 of 3 entries (mixed-org/kept) in the default-branch history request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'mixed-org/kept'."). Omitting the commit counts of mixed-org, the headline commit count, the external repositories and organizations, the contributed list, ${ROLLUP}, the activity score and the worked-in language row.`;
+const MIXED_COMMITS_WITHHELD = `[github-profile] GitHub withheld 1 of 1 entries (other-org/tracker#5) in the pull-request commit request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'other-org/tracker'."). Omitting the commit counts of other-org, the headline commit count, the activity score and the worked-in language row.`;
 const WIDE = Array.from({length: 10}, (_, i) => `wide-org/r${String(i + 1).padStart(2, '0')}`);
 const RESTRICTED =
   '[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user "fixture-restricted" (typically an organization policy restricting the token; message: "Although you appear to have the correct authorization credentials, the `fixture-labs` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited."). Rendering without the per-organization rollup, the external repositories and organizations, the contributed list, the commit counts, the activity score and the worked-in language row.';
 
 const FAILURE_WARNINGS = [
   warning(
-    `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, ${ROLLUP}, the activity score and the worked-in language row.`,
+    `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
     'pr-page.md',
   ),
   warning(
@@ -85,7 +83,7 @@ const FAILURE_WARNINGS = [
     'languages.md',
   ),
   warning(
-    `[github-profile] GitHub withheld 1 of 6 entries (fixture-labs/toolkit) in the default-branch history request for user "fixture-dev" (message: "Could not resolve to a Repository with the name 'fixture-labs/toolkit'."). Omitting the commit counts of fixture-labs, the headline commit count, ${ROLLUP}, the activity score and the worked-in language row.`,
+    `[github-profile] GitHub withheld 1 of 6 entries (fixture-labs/toolkit) in the default-branch history request for user "fixture-dev" (message: "Could not resolve to a Repository with the name 'fixture-labs/toolkit'."). Omitting the commit counts of fixture-labs, the headline commit count, the activity score and the worked-in language row.`,
     'withheld.md',
   ),
   warning(
@@ -93,7 +91,7 @@ const FAILURE_WARNINGS = [
     'years.md',
   ),
   warning(
-    `[github-profile] Failed to fetch pull-request page 1 (year 2023) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, ${ROLLUP}, the activity score and the worked-in language row.`,
+    `[github-profile] Failed to fetch pull-request page 1 (year 2023) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
     'pr-chain.md',
   ),
   warning(
@@ -134,17 +132,14 @@ const FAILURE_WARNINGS = [
     'snapshot-limited.md',
   ),
   warning(
-    `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${REFUSED}. Skipping the remaining work requests and omitting every commit count, the merged count, ${ROLLUP}, the activity score and the worked-in language row.`,
+    `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${REFUSED}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
     'pr-page-refused.md',
   ),
   warning(
     `[github-profile] Failed to fetch default-branch history page 2 for 1 repositories (mixed-org/paged) of user "fixture-mixed" ${SERVER}. ${WORK_AND_FOOTPRINT_OMITTED}`,
     'mixed-history.md',
   ),
-  warning(
-    `[github-profile] GitHub withheld 1 of 3 entries (mixed-org/kept) in the default-branch history request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'mixed-org/kept'."). Omitting the commit counts of mixed-org, the headline commit count, the external repositories and organizations, the contributed list, ${ROLLUP}, the activity score and the worked-in language row.`,
-    'mixed-withheld.md',
-  ),
+  warning(MIXED_WITHHELD, 'mixed-withheld.md'),
   warning(
     `[github-profile] Failed to fetch pull-request page 1 (last 12 months) for user "fixture-mixed" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the external repositories and organizations, the contributed list, ${ROLLUP}, the activity score and the worked-in language row.`,
     'mixed-pr-page.md',
@@ -153,10 +148,7 @@ const FAILURE_WARNINGS = [
     `[github-profile] Failed to fetch commit page 2 of 1 pull request(s) (other-org/tracker#5) for user "fixture-mixed" ${SERVER}. ${WORK_AND_FOOTPRINT_OMITTED}`,
     'mixed-pr-commits.md',
   ),
-  warning(
-    `[github-profile] GitHub withheld 1 of 1 entries (other-org/tracker#5) in the pull-request commit request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'other-org/tracker'."). Omitting the commit counts of other-org, the headline commit count, ${ROLLUP}, the activity score and the worked-in language row.`,
-    'mixed-pr-commits-withheld.md',
-  ),
+  warning(MIXED_COMMITS_WITHHELD, 'mixed-pr-commits-withheld.md'),
   warning(
     `[github-profile] Failed to fetch default-branch history page 1 for 2 repositories (fixture-own/dotfiles, own-org/lib) of user "fixture-own" ${SERVER}. ${WORK_OMITTED}`,
     'own-history.md',
@@ -166,9 +158,11 @@ const FAILURE_WARNINGS = [
     'peer-history.md',
   ),
   warning(
-    `[github-profile] Failed to fetch default-branch history page 1 for 1 repositories (peer-maintainer/tool) of user "fixture-peer" ${SERVER}. ${WORK_WITHOUT_ROLLUP_OMITTED}`,
+    `[github-profile] Failed to fetch default-branch history page 1 for 1 repositories (peer-maintainer/tool) of user "fixture-peer" ${SERVER}. ${WORK_OMITTED}`,
     'peer-history-organizations.md',
   ),
+  warning(MIXED_WITHHELD, 'mixed-withheld-rollup.md'),
+  warning(MIXED_COMMITS_WITHHELD, 'mixed-pr-commits-withheld-rollup.md'),
 ];
 
 for (const build of BUILDS) {

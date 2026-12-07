@@ -25,12 +25,13 @@
   Parameters: identical to github-profile.html. user, history, merged-prs,
   show-streak, show-rank, and name feed the shared fetch/derive layer, and
   org-rollup-owners reaches the fetch layer too, because a failed work
-  request's warning names the rollup's owner count from the owners it keeps,
-  and both renders must print the same line; variant, sections, avatar,
-  attribution, class, language-scope, as-of, org-rollup-limit, and
-  contributed-limit shape only the HTML widget and are accepted here for
-  call-site compatibility and ignored -- this variant renders no language
-  row, no rollup, no contributed list and no current fact. Parameter
+  request's warning names the rollup's owner count from the owners it keeps
+  through the person's commits alone, and both renders must print the same
+  line; variant, sections, avatar, attribution, class, language-scope, as-of,
+  org-rollup-limit, and contributed-limit shape only the HTML widget and are
+  accepted here for call-site compatibility and ignored -- this variant
+  renders no language row, no rollup, no contributed list and no current
+  fact. Parameter
   validation (missing or malformed user, invalid enums) lives in the HTML
   entry template, which renders the same page in the HTML output format and
   already stops the build with errorf; this template does not duplicate those

@@ -230,13 +230,13 @@
       {{- end -}}
     {{- end -}}
     {{/* The repositories whose place in the footprint rests on their commit
-         counts alone, and the owners the rollup keeps, so a work request's
-         warning names the footprint and the rollup's owner count exactly when
-         its failure or withheld entry makes the card omit them
-         (github-profile/work-omission.html). */}}
+         counts alone, and the owners the rollup keeps through their commits
+         alone, so a work request's warning names the footprint and the
+         rollup's owner count exactly when its failure or withheld entry makes
+         the card omit them (github-profile/work-omission.html). */}}
     {{- $work = merge $work (dict
       "commitOnly" (partial "github-profile/commit-only-repos.html" (dict "lists" $lists "login" $apiLogin))
-      "rollupOwners" (partial "github-profile/rollup-owners.html" (dict "lists" $lists "login" $apiLogin "orgRollupOwners" $orgRollupOwners))
+      "commitOnlyOwners" (partial "github-profile/rollup-owners.html" (dict "lists" $lists "login" $apiLogin "orgRollupOwners" $orgRollupOwners)).commitOnly
     ) -}}
 
     {{- $prs := partial "github-profile/fetch-pull-requests.html" (merge $work (dict "chains" $chains)) -}}
