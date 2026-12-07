@@ -5,6 +5,9 @@ github_profile_fixture_fail: 'GitHubProfilePullRequestCommits:c-102-1'
 github_profile_fixture_forbid:
   - 'GitHubProfileHistory'
   - 'GitHubProfileCodeRepositories'
+outputs:
+  - 'html'
+  - 'markdown'
 ---
 
 The second commit page of #102 answers HTTP 502 on every attempt, and no history request follows it.

@@ -87,6 +87,7 @@ export const WORKED_IN_PAGE = 'languages-worked-in/index.html';
 // The card under history="all", in Russian, with no work requests, and with
 // a history that needs two requests.
 export const HISTORY_ALL_PAGE = 'history-all/index.html';
+export const RU_HISTORY_ALL_PAGE = 'ru/history-all/index.html';
 export const RU_PAGE = 'ru/window/index.html';
 export const NO_WORK_PAGE = 'no-work/index.html';
 export const WIDE_PAGE = 'wide/index.html';
@@ -99,6 +100,15 @@ export const RU_QUERY_PAGE = 'ru/query-shape/index.html';
 // The Markdown twin of the home page.
 export const HOME_MARKDOWN = 'index.md';
 
+// The citation lines of a published Markdown twin: the page's own prose stays
+// in the twin, and the shortcode's Markdown variant renders the citation on a
+// line of its own, starting with the profile link.
+export function citations(dir, rel, login = 'fixture-dev') {
+  return read(rel, dir)
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith(`[github.com/${login}]`));
+}
+
 // The failure build's pages, one failing request each (content-failure/).
 export const FAILURE_PAGES = [
   'pr-page',
@@ -110,6 +120,7 @@ export const FAILURE_PAGES = [
   'pr-chain',
   'history-batches',
   'restricted',
+  'ru/restricted',
   'unknown-user',
 ];
 

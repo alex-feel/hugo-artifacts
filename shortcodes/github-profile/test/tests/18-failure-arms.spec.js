@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import {
   FAILURE_BUILD,
   attrValue,
+  citations,
   element,
   elementsByClass,
   extractedText,
@@ -231,4 +232,43 @@ test('[failure] a login GitHub does not know degrades to the identity chip', () 
   assert.equal(attrValue(widget.openTag, 'data-state'), 'not-found');
   assert.ok(element(widget.inner, 'github-profile__degraded-chip'), 'and renders the chip');
   assert.ok(!widget.outer.includes('<img'), 'with no image');
+});
+
+// The Markdown sentence follows the same rules as the strip: a number whose
+// request failed is left out of it, and under the yearly fallback it states
+// the window the numbers really cover.
+const TWELVE_MONTHS = '[github.com/fixture-dev](https://github.com/fixture-dev) (last 12 months): ';
+const FOOTPRINT =
+  '8 external repositories, 5 organizations, 63 active days — plus 7,934 private contributions';
+
+test('[failure] the Markdown sentence omits what a failed work request omits', () => {
+  assert.deepEqual(citations(FAILURE_BUILD.dir, 'pr-page/index.md'), [
+    `${TWELVE_MONTHS}9 pull requests opened, ${FOOTPRINT}`,
+  ]);
+  for (const name of ['history', 'pr-commits']) {
+    assert.deepEqual(
+      citations(FAILURE_BUILD.dir, `${name}/index.md`),
+      [`${TWELVE_MONTHS}9 pull requests opened, 5 merged, ${FOOTPRINT}`],
+      `${name}: no commit count and no activity score, the merged count kept`,
+    );
+  }
+});
+
+test('[failure] the Markdown sentence under the yearly fallback covers the last 12 months', () => {
+  assert.deepEqual(citations(FAILURE_BUILD.dir, 'years/index.md'), [
+    `${TWELVE_MONTHS}31 commits, 9 pull requests opened, 5 merged, ${FOOTPRINT}`,
+  ]);
+});
+
+test('[failure] a merged count of one takes the Russian singular unit word', () => {
+  const strip = element(at('ru/restricted'), 'github-profile__section--headline');
+  assert.equal(
+    extractedText(strip.inner),
+    'за последние 12 месяцев: 2 созданных пул-реквеста, 1 принят, 63 активных дня — плюс 7 934 приватных вклада',
+  );
+  const merged = elementsByClass(strip.inner, 'github-profile__metric').find(
+    (m) => attrValue(m.openTag, 'data-metric') === 'prs-merged',
+  );
+  assert.equal(attrValue(merged.openTag, 'data-raw'), '1');
+  assert.equal(textOf(element(merged.inner, 'github-profile__metric-label').inner), 'принят');
 });

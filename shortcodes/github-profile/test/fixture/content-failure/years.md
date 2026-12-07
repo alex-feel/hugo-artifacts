@@ -4,6 +4,9 @@ description: 'Under history="all" the yearly totals fail after their retries.'
 github_profile_fixture_fail: 'GitHubProfileYearTotals:'
 github_profile_fixture_forbid:
   - 'GitHubProfileYearLists'
+outputs:
+  - 'html'
+  - 'markdown'
 ---
 
 The yearly totals answer HTTP 502 on every attempt, no yearly lists request follows, and the card falls back to the last 12 months for every number and says so.

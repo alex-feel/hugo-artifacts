@@ -21,7 +21,9 @@ import {
   BUILDS,
   HISTORY_ALL_PAGE,
   QUERY_PAGE,
+  RU_HISTORY_ALL_PAGE,
   attrValue,
+  citations,
   element,
   elementsByClass,
   extractedText,
@@ -125,5 +127,35 @@ for (const build of BUILDS) {
     const contributed = element(html(), 'github-profile__contributed');
     assert.equal(attrValue(contributed.openTag, 'data-total'), '9');
     assert.ok(contributed.inner.includes('old-org/legacy'), 'an earlier year adds a repository');
+  });
+
+  test(`[${build.name}] the Markdown twin cites every number over all time`, () => {
+    // The same numbers as the strip above, under the all-time window phrase.
+    assert.deepEqual(citations(build.dir, 'history-all/index.md'), [
+      '[github.com/fixture-dev](https://github.com/fixture-dev) (all time): 34 commits, 10 pull requests opened, 6 merged, 9 external repositories, 6 organizations, 88 active days — plus 12,114 private contributions',
+    ]);
+  });
+
+  test(`[${build.name}] the Russian card states the all-time window and the merged unit in Russian`, () => {
+    const ru = page(build.dir, RU_HISTORY_ALL_PAGE);
+    const strip = element(ru, 'github-profile__section--headline');
+    assert.equal(
+      extractedText(strip.inner),
+      'за все время: 34 коммита, 10 созданных пул-реквестов, 6 принято, 9 внешних репозиториев, 6 организаций, 88 активных дней — плюс 12 114 приватных вкладов',
+    );
+    const merged = elementsByClass(strip.inner, 'github-profile__metric').find(
+      (m) => attrValue(m.openTag, 'data-metric') === 'prs-merged',
+    );
+    assert.equal(attrValue(merged.openTag, 'data-raw'), '6');
+    assert.equal(textOf(element(merged.inner, 'github-profile__metric-label').inner), 'принято');
+    const [own] = elementsByClass(strip.inner, 'github-profile__window');
+    assert.equal(attrValue(own.openTag, 'data-window'), 'all');
+    assert.equal(textOf(own.inner), 'за все время');
+    const calendar = element(ru, 'github-profile__section--calendar');
+    const [summary, grid] = elementsByClass(calendar.inner, 'github-profile__window');
+    assert.equal(attrValue(summary.openTag, 'data-window'), 'all');
+    assert.equal(textOf(summary.inner), 'за все время', 'the calendar summary');
+    assert.equal(attrValue(grid.openTag, 'data-window'), 'year');
+    assert.equal(textOf(grid.inner), 'за последние 12 месяцев', 'the grid keeps its own window');
   });
 }

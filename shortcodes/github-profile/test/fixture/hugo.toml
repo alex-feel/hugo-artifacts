@@ -33,7 +33,9 @@ disableKinds = ['taxonomy', 'term', 'rss']
 
 # The home page also renders as Markdown, which is what selects the module's
 # github-profile.markdown.md variant over its HTML entry template. An [outputs]
-# list REPLACES the default for its page kind, so 'html' is restated here.
+# list REPLACES the default for its page kind, so 'html' is restated here. A
+# regular page that needs its own Markdown twin asks for it in its front matter
+# instead, and layouts/page.markdown.md renders it.
 [outputs]
   home = ['html', 'markdown']
 

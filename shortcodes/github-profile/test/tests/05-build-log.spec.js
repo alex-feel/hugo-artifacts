@@ -44,6 +44,8 @@ const SERVER =
 const WORK_OMITTED =
   'Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row.';
 const WIDE = Array.from({length: 10}, (_, i) => `wide-org/r${String(i + 1).padStart(2, '0')}`);
+const RESTRICTED =
+  '[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user "fixture-restricted" (typically an organization policy restricting the token; message: "Although you appear to have the correct authorization credentials, the `fixture-labs` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited."). Rendering without the per-organization rollup, the external repositories and organizations, the contributed list, the commit counts, the activity score and the worked-in language row.';
 
 const FAILURE_WARNINGS = [
   warning(
@@ -78,10 +80,8 @@ const FAILURE_WARNINGS = [
     `[github-profile] Failed to fetch default-branch history page 1 for 10 repositories (${WIDE.join(', ')}) of user "fixture-wide" ${SERVER}. ${WORK_OMITTED}`,
     'history-batches.md',
   ),
-  warning(
-    `[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user "fixture-restricted" (typically an organization policy restricting the token; message: "Although you appear to have the correct authorization credentials, the \`fixture-labs\` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited."). Rendering without the per-organization rollup, the external repositories and organizations, the contributed list, the commit counts, the activity score and the worked-in language row.`,
-    'restricted.md',
-  ),
+  warning(RESTRICTED, 'restricted.md'),
+  warning(RESTRICTED, 'restricted.ru.md'),
   warning(
     `[github-profile] GitHub GraphQL rejected the profile query for user "no-such-fixture-user" (errorClass=not-found, message="Could not resolve to a User with the login of 'no-such-fixture-user'."). Rendering the identity chip.`,
     'unknown-user.md',
