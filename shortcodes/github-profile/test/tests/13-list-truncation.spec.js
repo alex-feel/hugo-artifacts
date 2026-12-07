@@ -77,7 +77,10 @@ function truncationSurfaces(sec, listClass, itemClass, token) {
 // pr-commits caps them at two. fixture-peer's one owner shows a pull request.
 // On mixed-pr-commits-withheld-rollup, other-org's count is the incomplete one
 // and it shows an issue and a pull request, while mixed-org, known through
-// commits alone, has a complete count; the cap keeps one of the two.
+// commits alone, has a complete count; the cap keeps one of the two. Under
+// org-rollup-owners="organizations" fixture-helper's rollup keeps helper-org
+// alone, whose pull request keeps its row; buddy, known through commits alone,
+// is a user account and no owner there.
 const KEPT_ROLLUP_COUNTS = [
   ['pr-page', 6, 6, null],
   ['history', 6, 6, null],
@@ -88,6 +91,7 @@ const KEPT_ROLLUP_COUNTS = [
   ['pr-page-refused', 6, 6, null],
   ['peer-history', 1, 1, null],
   ['mixed-pr-commits-withheld-rollup', 2, 1, 'and 1 more'],
+  ['helper-history-organizations', 1, 1, null],
 ];
 
 test('[failure] a failure that leaves every rollup owner its row keeps the owner count and the note', () => {

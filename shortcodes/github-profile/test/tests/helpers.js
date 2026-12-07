@@ -184,6 +184,8 @@ export const FAILURE_PAGES = [
   'peer-history-organizations',
   'mixed-withheld-rollup',
   'mixed-pr-commits-withheld-rollup',
+  'helper-history',
+  'helper-history-organizations',
 ];
 
 const VOID_ELEMENTS = new Set([

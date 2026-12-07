@@ -23,7 +23,8 @@
       "fixture-mixed is the profile whose footprint rests on commit counts that a failure can leave incomplete: its commit list names mixed-org/kept (one direct push) and mixed-org/paged (101 direct pushes over two history pages, the second at h-paged-1), neither on any other list, beside mixed-org/relic, whose one commit that landed in the period belongs to a pull request of theirs opened before it, so it holds none of their commits in the period and belongs nowhere; its issue and pull-request lists name other-org/tracker, where pull request #5 holds 101 commits over two commit pages (the second at c-5-1), two of them the person's own in the abbreviated pages. Its card shows 104 commits, one pull request opened, three external repositories and two organizations. When its pull-request page, the second commit page of #5 or the second history page of mixed-org/paged fails, or GitHub withholds mixed-org/kept, nobody can tell whether the two commit-only repositories belong to the footprint, so the external repositories, the organizations and the contributed list are omitted together, other-org/tracker included, while counting the repositories already decided would show a smaller footprint. When GitHub withholds the second commit page of #5 instead, only other-org/tracker's commit count is incomplete, and that repository belongs through its issue and pull request anyway, so the footprint stays whole. The failure build's mixed- pages ending in -rollup show the rollup beside the same withheld entries: with mixed-org/kept withheld, mixed-org, known through its commits alone, drops out of the rows, so the list's owner count is unknown; with the second commit page of #5 withheld, other-org keeps its row through its issue and pull request and mixed-org's commit count is complete, so the list keeps its owner count.",
       "fixture-own is the profile whose only commit-list repository on no other list is the person's own (fixture-own/dotfiles, one direct push), beside own-org/lib, where they opened and merged pull request #1. Their own repository never belongs to the external footprint, so when the history request fails, the footprint -- own-org/lib and own-org -- stays whole: no external repository rests on an incomplete commit count.",
       "fixture-peer is the profile whose only external owner is a user account: they opened and merged pull request #1 in peer-maintainer/tool, a repository owned by the user peer-maintainer, and its one commit landed through it. Under org-rollup-owners=\"organizations\" the period holds no rollup owner at all, while under the default \"all\" peer-maintainer forms the one row through that pull request, so a failed work request omits its commits and keeps the list's owner count.",
-      "fixture-stacked is the profile whose own commits sit in two of its pull requests at once, as a branch opened from another pull request's branch carries that pull request's commits: in stack-org/engine, #21 holds two of their commits and #22, opened from #21's branch, holds the same two and a third, and all three landed through those pull requests. A commit counts once however many of their pull requests contain it, so the card shows three commits (two pull requests opened), stack-org's row three commits and a total of five, and the worked-in row weighs stack-org/engine's 1,000 bytes of Rust by 3 of its 6 default-branch commits beside the 1,000 bytes of Go in the person's own repository: Go 66.7%, Rust 33.3%."
+      "fixture-stacked is the profile whose own commits sit in two of its pull requests at once, as a branch opened from another pull request's branch carries that pull request's commits: in stack-org/engine, #21 holds two of their commits and #22, opened from #21's branch, holds the same two and a third, and all three landed through those pull requests. A commit counts once however many of their pull requests contain it, so the card shows three commits (two pull requests opened), stack-org's row three commits and a total of five, and the worked-in row weighs stack-org/engine's 1,000 bytes of Rust by 3 of its 6 default-branch commits beside the 1,000 bytes of Go in the person's own repository: Go 66.7%, Rust 33.3%.",
+      "fixture-helper is the profile whose one owner known through its commits alone is a user account: they opened and merged pull request #3 in helper-org/app, and pushed one commit straight to buddy/scripts, a repository of the user buddy that is on no list but the commit list. Its card shows two commits, one pull request opened, two external repositories and one organization. When its history request fails, buddy/scripts's place in the footprint and buddy's row both rest on the missing count, so under the default org-rollup-owners=\"all\" the rollup list omits its owner count, while under \"organizations\" buddy is no rollup owner at all and the list keeps the one owner it holds."
     ]
   },
   "responses": {
@@ -3494,6 +3495,171 @@
             }
           }
         }
+      },
+      "fixture-helper": {
+        "data": {
+          "core": {
+            "login": "fixture-helper",
+            "id": "MDQ6VXNlcjk5OTI=",
+            "databaseId": 9992,
+            "name": "Fixture Helper",
+            "bio": null,
+            "company": null,
+            "location": null,
+            "pronouns": null,
+            "websiteUrl": null,
+            "avatarUrl": "https://avatars.fixture.example/u/9992?v=4",
+            "url": "https://github.com/fixture-helper",
+            "createdAt": "2020-06-01T00:00:00Z",
+            "isHireable": false,
+            "status": null,
+            "followers": {
+              "totalCount": 0
+            },
+            "following": {
+              "totalCount": 0
+            },
+            "socialAccounts": {
+              "nodes": []
+            },
+            "organizations": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "pinnedItems": {
+              "nodes": []
+            },
+            "repositories": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "contributionsCollection": {
+              "totalIssueContributions": 0,
+              "totalPullRequestContributions": 1,
+              "totalPullRequestReviewContributions": 0,
+              "restrictedContributionsCount": 0,
+              "contributionYears": [2025],
+              "contributionCalendar": {
+                "totalContributions": 0,
+                "weeks": [
+                  {
+                    "contributionDays": [
+                      {
+                        "date": "2025-03-02",
+                        "weekday": 0,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-03",
+                        "weekday": 1,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-04",
+                        "weekday": 2,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-05",
+                        "weekday": 3,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-06",
+                        "weekday": 4,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-07",
+                        "weekday": 5,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-08",
+                        "weekday": 6,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "byRepo": {
+            "contributionsCollection": {
+              "commitContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "helper-org/app",
+                    "description": "Repository helper-org/app.",
+                    "url": "https://github.com/helper-org/app",
+                    "stargazerCount": 2,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "helper-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/38?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                },
+                {
+                  "repository": {
+                    "nameWithOwner": "buddy/scripts",
+                    "description": "Repository buddy/scripts.",
+                    "url": "https://github.com/buddy/scripts",
+                    "stargazerCount": 2,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "buddy",
+                      "__typename": "User",
+                      "avatarUrl": "https://avatars.fixture.example/u/9991?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "issueContributionsByRepository": [],
+              "pullRequestContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "helper-org/app",
+                    "description": "Repository helper-org/app.",
+                    "url": "https://github.com/helper-org/app",
+                    "stargazerCount": 2,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "helper-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/38?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "pullRequestReviewContributionsByRepository": []
+            }
+          }
+        }
       }
     },
     "yearTotals": {
@@ -5566,6 +5732,59 @@
             }
           }
         }
+      },
+      "fixture-helper": {
+        "window": {
+          "": {
+            "data": {
+              "user": {
+                "contributionsCollection": {
+                  "pullRequestContributions": {
+                    "totalCount": 1,
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "pr-end"
+                    },
+                    "nodes": [
+                      {
+                        "pullRequest": {
+                          "number": 3,
+                          "merged": true,
+                          "repository": {
+                            "nameWithOwner": "helper-org/app",
+                            "owner": {
+                              "login": "helper-org",
+                              "__typename": "Organization"
+                            }
+                          },
+                          "commits": {
+                            "totalCount": 1,
+                            "pageInfo": {
+                              "hasNextPage": false,
+                              "endCursor": "c-3-end"
+                            },
+                            "nodes": [
+                              {
+                                "commit": {
+                                  "oid": "6f8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-helper"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "pullRequestCommits": {
@@ -6462,6 +6681,60 @@
                             }
                           }
                         ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "helper-org/app": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 1,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "6f8a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "fixture-helper"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "buddy/scripts": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 1,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "7a9b1c2d3e4f506172839405b6c7d8e9f0a1b2c3",
+                      "associatedPullRequests": {
+                        "totalCount": 0,
+                        "nodes": []
                       }
                     }
                   ]

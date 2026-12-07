@@ -54,8 +54,8 @@ const WORK_OMITTED =
 // A rollup owner known only through the person's commits drops out of the
 // rows while its commit count is incomplete, so the rollup list then publishes
 // neither its owner count nor its remainder note, and the warning names them.
-// fixture-wide's and fixture-mixed's only such owner also owns the
-// repositories their footprint holds through commits alone, so those warnings
+// Each such owner of fixture-wide, fixture-mixed and fixture-helper also owns
+// a repository their footprint holds through commits alone, so those warnings
 // name the footprint the card omits with them.
 const ROLLUP = "the rollup list's owner count and remainder note";
 const WORK_AND_FOOTPRINT_OMITTED = `Skipping the remaining work requests and omitting every commit count, the external repositories and organizations, the contributed list, ${ROLLUP}, the activity score and the worked-in language row.`;
@@ -163,6 +163,17 @@ const FAILURE_WARNINGS = [
   ),
   warning(MIXED_WITHHELD, 'mixed-withheld-rollup.md'),
   warning(MIXED_COMMITS_WITHHELD, 'mixed-pr-commits-withheld-rollup.md'),
+  // The same failed request under each owner filter: buddy, known through
+  // commits alone, is a rollup owner under "all" alone, so only that warning
+  // names the owner count; both name the footprint, which no filter shapes.
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 1 for 2 repositories (helper-org/app, buddy/scripts) of user "fixture-helper" ${SERVER}. ${WORK_AND_FOOTPRINT_OMITTED}`,
+    'helper-history.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 1 for 2 repositories (helper-org/app, buddy/scripts) of user "fixture-helper" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the external repositories and organizations, the contributed list, the activity score and the worked-in language row.`,
+    'helper-history-organizations.md',
+  ),
 ];
 
 for (const build of BUILDS) {
