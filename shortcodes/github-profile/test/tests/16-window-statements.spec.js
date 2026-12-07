@@ -81,8 +81,9 @@ function sections(html) {
 
 const windowsOf = (fragment) => elementsByClass(fragment, 'github-profile__window');
 
-// [section, element name] of each section's own statement; the calendar
-// under history "all" carries a second one for its grid, asserted in spec 17.
+// [section, element name] of each section's own statement. The calendar
+// carries one more on its streaks line when the streaks render, asserted
+// below, and under history "all" one for its grid, asserted in spec 17.
 const PERIOD_SECTIONS = {
   headline: 'span',
   calendar: 'span',
@@ -114,11 +115,19 @@ for (const build of BUILDS) {
     const {fromDay, toDay} = win();
     const found = sections(page(build.dir));
     for (const [token, name] of Object.entries(PERIOD_SECTIONS)) {
-      const statements = windowsOf(found[token].inner);
+      const statements = windowsOf(found[token].inner).filter(
+        (n) => !n.classes.includes('github-profile__streaks-window'),
+      );
       assert.equal(statements.length, 1, `${token}: exactly one statement`);
       assert.equal(statements[0].name, name, `${token}: a ${name}`);
       assertStatement(statements[0], 'year', fromDay, toDay, 'last 12 months', token);
     }
+    // The streaks run over the same period and say so on their own line.
+    const streaks = windowsOf(found.calendar.inner).filter((n) =>
+      n.classes.includes('github-profile__streaks-window'),
+    );
+    assert.equal(streaks.length, 1, 'calendar: the streaks state their window');
+    assertStatement(streaks[0], 'year', fromDay, toDay, 'last 12 months', 'streaks');
     for (const token of ['identity', 'languages', 'orgs', 'pinned', 'socials']) {
       assert.deepEqual(windowsOf(found[token].inner), [], `${token} carries no window statement`);
     }

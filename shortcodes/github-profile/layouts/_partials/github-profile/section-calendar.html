@@ -6,29 +6,37 @@
   hex shades are a design decision and are never emitted. The grid's window
   starts on whatever weekday its first day falls on, so its first and last
   week are short; a site laying each week out as a seven-row column places a
-  cell by data-weekday rather than by its position in the week. The inline style carries only a CSS custom-property NAME
-  indirection (--github-profile-day-level pointing at a site-defined
+  cell by data-weekday rather than by its position in the week. The inline
+  style carries only a CSS custom-property NAME indirection
+  (--github-profile-day-level pointing at a site-defined
   --github-profile-level-N token), so the consuming site owns the palette
   entirely, via either the tokens or [data-level] selectors.
 
   A visible summary line precedes the grid (the locale-formatted total over
   the card's period, a pluralized unit word, and the window statement as
   separate elements, so the site composes and separates them freely), and a
-  less-to-more legend follows it. The summary carries its own element classes rather than the headline
-  strip's metric classes: those numbers are abbreviated (1.5k) while this
-  one is written in full with locale grouping, so a single site rule must
-  not have to style both. The legend cells reuse the day-cell class and
-  custom-property indirection, so the site's palette applies to them
-  automatically; the legend is aria-hidden because it only re-states
-  visually what the grid's aria-label and the summary already announce.
-  The grid keeps a self-sufficient aria-label because a site may hide the
-  summary, in which case the label is the only announcement of the grid's
-  total. The grid itself always spans the last 12 months, because GitHub's
-  calendar spans at most one year, so under history "all" the summary's
-  total and the streaks cover every year while the grid carries its own
-  12-month total (data-total and the aria-label) and a statement of its own
-  12-month window before it. A site that wants neither element hides it with
-  CSS.
+  less-to-more legend follows it. The summary carries its own element
+  classes rather than the headline strip's metric classes: those numbers are
+  abbreviated (1.5k) while this one is written in full with locale grouping,
+  so a single site rule must not have to style both. The legend cells reuse
+  the day-cell class and custom-property indirection, so the site's palette
+  applies to them automatically; the legend is aria-hidden because it only
+  re-states visually what the grid's aria-label and the summary already
+  announce. The grid keeps a self-sufficient aria-label because a site may
+  hide the summary, in which case the label is the only announcement of the
+  grid's total. The grid itself always spans the last 12 months, because
+  GitHub's calendar spans at most one year, so under history "all" the
+  summary's total covers every year while the grid carries its own 12-month
+  total (data-total and the aria-label) and a statement of its own 12-month
+  window before it. A site that wants neither element hides it with CSS.
+
+  The streaks (opt-in) follow the legend as one line of their own: the
+  current and the longest streak, then a window statement of their own, the
+  card's period, because they run over the period's cells -- every year under
+  history "all", where they would otherwise sit after the grid's "last 12
+  months" with nothing saying they span more. The line carries the two day
+  counts as data-current-streak and data-longest-streak, beside the
+  statement whose window they share, and never on the 12-month grid.
 
   The summary's total and window are separated by one explicit literal space
   between two inline elements, and each wrapper closes on the SAME line as
@@ -36,8 +44,9 @@
   --minify collapses a run to one character and then deletes whatever
   whitespace follows it, so a newline-plus-indent sitting inside the total
   wrapper would win and the deliberate separating space would vanish, gluing
-  the number to the window. The same holds between the two streak elements.
-  See github-profile/section-headline.html for the full statement of the rule.
+  the number to the window. The same holds between the two streak elements
+  and between the longest streak and the streaks' window statement. See
+  github-profile/section-headline.html for the full statement of the rule.
 
   Context: the render.html context dict (.d carries the normalized data).
 */}}
@@ -59,11 +68,7 @@
   <div class="github-profile__calendar"
        role="img"
        aria-label="{{ T "github_profile_calendar_label" (dict "count" $d.gridTotal "formatted" $gridFormatted) | default (printf "%s contributions" $gridFormatted) }}"
-       data-total="{{ $d.gridTotal }}"
-       {{- if ge $d.streakCurrent 0 }}
-       data-current-streak="{{ $d.streakCurrent }}"
-       data-longest-streak="{{ $d.streakLongest }}"
-       {{- end }}>
+       data-total="{{ $d.gridTotal }}">
     {{- range $d.calendarWeeks }}
     <div class="github-profile__calendar-week">
       {{- range .days }}
@@ -89,10 +94,11 @@
     <span class="github-profile__calendar-legend-label" data-legend="more">{{ T "github_profile_calendar_more" | default "More" }}</span>
   </div>
   {{- if ge $d.streakCurrent 0 }}
-  <span class="github-profile__streak" data-streak="current" data-raw="{{ $d.streakCurrent }}">
-    <span class="github-profile__metric-label">{{ T "github_profile_streak_current" | default "current streak" }}</span> <span class="github-profile__metric-value">{{ T "github_profile_streak_days" (dict "count" $d.streakCurrent "formatted" (lang.FormatNumber 0 $d.streakCurrent)) | default (printf "%d days" $d.streakCurrent) }}</span></span>
-  <span class="github-profile__streak" data-streak="longest" data-raw="{{ $d.streakLongest }}">
-    <span class="github-profile__metric-label">{{ T "github_profile_streak_longest" | default "longest streak" }}</span> <span class="github-profile__metric-value">{{ T "github_profile_streak_days" (dict "count" $d.streakLongest "formatted" (lang.FormatNumber 0 $d.streakLongest)) | default (printf "%d days" $d.streakLongest) }}</span></span>
+  <p class="github-profile__streaks" data-current-streak="{{ $d.streakCurrent }}" data-longest-streak="{{ $d.streakLongest }}">
+    <span class="github-profile__streak" data-streak="current" data-raw="{{ $d.streakCurrent }}">
+      <span class="github-profile__metric-label">{{ T "github_profile_streak_current" | default "current streak" }}</span> <span class="github-profile__metric-value">{{ T "github_profile_streak_days" (dict "count" $d.streakCurrent "formatted" (lang.FormatNumber 0 $d.streakCurrent)) | default (printf "%d days" $d.streakCurrent) }}</span></span>
+    <span class="github-profile__streak" data-streak="longest" data-raw="{{ $d.streakLongest }}">
+      <span class="github-profile__metric-label">{{ T "github_profile_streak_longest" | default "longest streak" }}</span> <span class="github-profile__metric-value">{{ T "github_profile_streak_days" (dict "count" $d.streakLongest "formatted" (lang.FormatNumber 0 $d.streakLongest)) | default (printf "%d days" $d.streakLongest) }}</span></span> {{ partial "github-profile/window-statement.html" (dict "scope" $d.historyEffective "from" $d.window.periodFromDay "to" $d.window.periodToDay "tag" "span" "class" "github-profile__streaks-window") }}</p>
   {{- end }}
 </section>
 {{- end }}

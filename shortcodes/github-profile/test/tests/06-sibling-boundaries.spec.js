@@ -3,9 +3,10 @@
 //
 // Specs 01 through 04 are scoped to those two elements, so the sweep that
 // rewrote every wrapper in this module has three edited files whose result
-// nothing reads: the two `github-profile__streak` spans are SIBLINGS of the
-// calendar summary rather than children of it, and the identity section's meta
-// items are not in either scope. Both are live gluing sites -- text-bearing
+// nothing reads: the two `github-profile__streak` spans and the streaks' window
+// statement sit in a line of their own, a SIBLING of the calendar summary
+// rather than a child of it, and the identity section's meta items are not in
+// either scope. Both are live gluing sites -- text-bearing
 // inline elements whose only separation is a single whitespace character that
 // the minifier deletes the moment a whitespace text node precedes it -- so a
 // revert there republishes issue 27522 one section down while every other
@@ -83,6 +84,14 @@ test('the minified build keeps one whitespace character between adjacent inline 
     html,
     streakBoundary,
     'the current streak must close on its value, with one space before the longest streak',
+  );
+
+  const streakWindowBoundary =
+    /<\/span><\/span> <span class="github-profile__window github-profile__streaks-window"/;
+  assert.match(
+    html,
+    streakWindowBoundary,
+    "the longest streak must close on its value, with one space before the streaks' window",
   );
 
   const metaBoundary = /<\/a><\/span>\s<span class=github-profile__meta-item data-meta=tenure/;

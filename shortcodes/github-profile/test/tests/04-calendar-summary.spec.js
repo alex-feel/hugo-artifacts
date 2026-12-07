@@ -100,15 +100,33 @@ test('the calendar grid still announces the same total it prints', () => {
 });
 
 for (const build of BUILDS) {
-  test(`[${build.name}] the grid's streak attributes carry the streaks the spans print`, () => {
-    const grid = element(page(build.dir), 'github-profile__calendar');
-    const spans = elementsByClass(page(build.dir), 'github-profile__streak');
+  test(`[${build.name}] the streaks line carries the streaks its spans print, under its own window`, () => {
+    // The streaks run over the card's period, so their day counts sit on the
+    // line whose window statement says so, never on the grid, whose window is
+    // always the last 12 months (17-history-all.spec.js shows the two apart).
+    const html = page(build.dir);
+    const line = element(html, 'github-profile__streaks');
+    assert.ok(line, 'the streaks render as one line');
     const raw = Object.fromEntries(
-      spans.map((s) => [attrValue(s.openTag, 'data-streak'), attrValue(s.openTag, 'data-raw')]),
+      elementsByClass(line.inner, 'github-profile__streak').map((s) => [
+        attrValue(s.openTag, 'data-streak'),
+        attrValue(s.openTag, 'data-raw'),
+      ]),
     );
     assert.deepEqual(raw, {current: '12', longest: '21'});
-    assert.equal(attrValue(grid.openTag, 'data-current-streak'), raw.current);
-    assert.equal(attrValue(grid.openTag, 'data-longest-streak'), raw.longest);
+    assert.equal(attrValue(line.openTag, 'data-current-streak'), raw.current);
+    assert.equal(attrValue(line.openTag, 'data-longest-streak'), raw.longest);
+    const statement = element(line.inner, 'github-profile__window');
+    assert.ok(statement, 'the line states its window');
+    assert.ok(statement.classes.includes('github-profile__streaks-window'));
+    assert.equal(attrValue(statement.openTag, 'data-window'), 'year');
+    assert.equal(
+      extractedText(line.inner),
+      'current streak 12 days longest streak 21 days last 12 months',
+    );
+    const grid = element(html, 'github-profile__calendar');
+    assert.equal(attrValue(grid.openTag, 'data-current-streak'), null, 'not on the grid');
+    assert.equal(attrValue(grid.openTag, 'data-longest-streak'), null, 'not on the grid');
   });
 
   test(`[${build.name}] every day cell carries the weekday of its own date`, () => {

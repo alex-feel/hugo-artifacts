@@ -154,7 +154,11 @@ test('[failure] a failed yearly request falls back to the last 12 months, labele
   const root = element(html, 'github-profile');
   assert.equal(attrValue(root.openTag, 'data-history'), 'year');
   const statements = elementsByClass(root.inner, 'github-profile__window');
-  assert.equal(statements.length, 3, 'headline, calendar summary and rollup; no grid statement');
+  assert.equal(
+    statements.length,
+    4,
+    'headline, calendar summary, streaks and rollup; no grid statement',
+  );
   for (const s of statements) {
     assert.equal(attrValue(s.openTag, 'data-window'), 'year');
     assert.equal(textOf(s.inner), 'last 12 months');
@@ -171,6 +175,13 @@ test('[failure] a failed yearly request falls back to the last 12 months, labele
     attrValue(s.openTag, 'data-raw'),
   );
   assert.deepEqual(streaks, ['12', '21']);
+  const line = element(html, 'github-profile__streaks');
+  assert.equal(attrValue(line.openTag, 'data-longest-streak'), '21');
+  assert.equal(
+    attrValue(element(line.inner, 'github-profile__window').openTag, 'data-window'),
+    'year',
+    'the streaks fall back with everything else',
+  );
   assert.deepEqual(
     rows(html).map((r) => [r.org, r.commits, r.total]),
     [

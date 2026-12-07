@@ -77,8 +77,12 @@ for (const build of BUILDS) {
     const total = element(section.inner, 'github-profile__calendar-total');
     assert.equal(attrValue(total.openTag, 'data-raw'), '433', 'all-time contributions');
     const statements = elementsByClass(section.inner, 'github-profile__window');
-    assert.equal(statements.length, 2, 'the summary and the grid each state their window');
-    const [summary, grid] = statements;
+    assert.equal(
+      statements.length,
+      3,
+      'the summary, the grid and the streaks each state their window',
+    );
+    const [summary, grid, streakWindow] = statements;
     assert.equal(attrValue(summary.openTag, 'data-window'), 'all');
     assert.equal(textOf(summary.inner), 'all time');
     assert.ok(grid.classes.includes('github-profile__calendar-grid-window'));
@@ -100,9 +104,21 @@ for (const build of BUILDS) {
         attrValue(s.openTag, 'data-raw'),
       ]),
     );
-    // 32 crosses December 31 and is longer than the grid's own 21.
+    // 32 crosses December 31 and is longer than the grid's own 21, so the
+    // streaks state the period they cover, and their day counts sit on their
+    // own line rather than on the 12-month grid.
     assert.deepEqual(streaks, {current: '12', longest: '32'});
-    assert.equal(attrValue(cells.openTag, 'data-longest-streak'), '32');
+    const line = element(section.inner, 'github-profile__streaks');
+    assert.equal(attrValue(line.openTag, 'data-current-streak'), '12');
+    assert.equal(attrValue(line.openTag, 'data-longest-streak'), '32');
+    assert.ok(streakWindow.classes.includes('github-profile__streaks-window'));
+    assert.ok(line.inner.includes(streakWindow.outer), 'the statement sits on the streaks line');
+    assert.equal(attrValue(streakWindow.openTag, 'data-window'), 'all');
+    assert.equal(attrValue(streakWindow.openTag, 'data-window-from'), '2023-01-01');
+    assert.equal(attrValue(streakWindow.openTag, 'data-window-to'), toDay);
+    assert.equal(textOf(streakWindow.inner), 'all time');
+    assert.equal(attrValue(cells.openTag, 'data-current-streak'), null, 'not on the grid');
+    assert.equal(attrValue(cells.openTag, 'data-longest-streak'), null, 'not on the grid');
   });
 
   test(`[${build.name}] every section statement spans the earliest year to the build day`, () => {
@@ -111,8 +127,8 @@ for (const build of BUILDS) {
     const statements = elementsByClass(widget.inner, 'github-profile__window').filter(
       (n) => !n.classes.includes('github-profile__calendar-grid-window'),
     );
-    // headline, calendar summary, rollup, reviews, contributed
-    assert.equal(statements.length, 5);
+    // headline, calendar summary, streaks, rollup, reviews, contributed
+    assert.equal(statements.length, 6);
     for (const node of statements) {
       assert.equal(attrValue(node.openTag, 'data-window'), 'all');
       assert.equal(attrValue(node.openTag, 'data-window-from'), '2023-01-01');
@@ -152,10 +168,12 @@ for (const build of BUILDS) {
     assert.equal(attrValue(own.openTag, 'data-window'), 'all');
     assert.equal(textOf(own.inner), 'за все время');
     const calendar = element(ru, 'github-profile__section--calendar');
-    const [summary, grid] = elementsByClass(calendar.inner, 'github-profile__window');
+    const [summary, grid, streaks] = elementsByClass(calendar.inner, 'github-profile__window');
     assert.equal(attrValue(summary.openTag, 'data-window'), 'all');
     assert.equal(textOf(summary.inner), 'за все время', 'the calendar summary');
     assert.equal(attrValue(grid.openTag, 'data-window'), 'year');
     assert.equal(textOf(grid.inner), 'за последние 12 месяцев', 'the grid keeps its own window');
+    assert.equal(attrValue(streaks.openTag, 'data-window'), 'all');
+    assert.equal(textOf(streaks.inner), 'за все время', 'the streaks');
   });
 }
