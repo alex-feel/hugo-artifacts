@@ -22,7 +22,8 @@
       "fixture-landed is the profile whose commit list names a repository it created nothing in during the period: relic-org/relic's one commit that landed in the window belongs to a pull request of theirs opened before the window, so it counts with no pull request of the period and its history skips it, while landed-org/active holds one direct push. Its card therefore shows one commit, one external repository and one organization, the rollup holds landed-org alone, and the contributed list names landed-org/active alone; counting the commit list's repositories as they come would show two of each.",
       "fixture-mixed is the profile whose footprint rests on commit counts that a failure can leave incomplete: its commit list names mixed-org/kept (one direct push) and mixed-org/paged (101 direct pushes over two history pages, the second at h-paged-1), neither on any other list, beside mixed-org/relic, whose one commit that landed in the period belongs to a pull request of theirs opened before it, so it holds none of their commits in the period and belongs nowhere; its issue and pull-request lists name other-org/tracker, where pull request #5 holds 101 commits over two commit pages (the second at c-5-1), two of them the person's own in the abbreviated pages. Its card shows 104 commits, one pull request opened, three external repositories and two organizations. When its pull-request page, the second commit page of #5 or the second history page of mixed-org/paged fails, or GitHub withholds mixed-org/kept, nobody can tell whether the two commit-only repositories belong to the footprint, so the external repositories, the organizations and the contributed list are omitted together, other-org/tracker included, while counting the repositories already decided would show a smaller footprint. When GitHub withholds the second commit page of #5 instead, only other-org/tracker's commit count is incomplete, and that repository belongs through its issue and pull request anyway, so the footprint stays whole.",
       "fixture-own is the profile whose only commit-list repository on no other list is the person's own (fixture-own/dotfiles, one direct push), beside own-org/lib, where they opened and merged pull request #1. Their own repository never belongs to the external footprint, so when the history request fails, the footprint -- own-org/lib and own-org -- stays whole: no external repository rests on an incomplete commit count.",
-      "fixture-peer is the profile whose only external owner is a user account: they opened and merged pull request #1 in peer-maintainer/tool, a repository owned by the user peer-maintainer, and its one commit landed through it. Under org-rollup-owners=\"organizations\" the period holds no rollup owner at all, so a failed work request leaves no owner count to omit, while under the default \"all\" peer-maintainer forms the one row and the failure omits its owner count."
+      "fixture-peer is the profile whose only external owner is a user account: they opened and merged pull request #1 in peer-maintainer/tool, a repository owned by the user peer-maintainer, and its one commit landed through it. Under org-rollup-owners=\"organizations\" the period holds no rollup owner at all, so a failed work request leaves no owner count to omit, while under the default \"all\" peer-maintainer forms the one row and the failure omits its owner count.",
+      "fixture-stacked is the profile whose own commits sit in two of its pull requests at once, as a branch opened from another pull request's branch carries that pull request's commits: in stack-org/engine, #21 holds two of their commits and #22, opened from #21's branch, holds the same two and a third, and all three landed through those pull requests. A commit counts once however many of their pull requests contain it, so the card shows three commits (two pull requests opened), stack-org's row three commits and a total of five, and the worked-in row weighs stack-org/engine's 1,000 bytes of Rust by 3 of its 6 default-branch commits beside the 1,000 bytes of Go in the person's own repository: Go 66.7%, Rust 33.3%."
     ]
   },
   "responses": {
@@ -3332,6 +3333,167 @@
             }
           }
         }
+      },
+      "fixture-stacked": {
+        "data": {
+          "core": {
+            "login": "fixture-stacked",
+            "id": "MDQ6VXNlcjk5OTM=",
+            "databaseId": 9993,
+            "name": "Fixture Stacked",
+            "bio": null,
+            "company": null,
+            "location": null,
+            "pronouns": null,
+            "websiteUrl": null,
+            "avatarUrl": "https://avatars.fixture.example/u/9993?v=4",
+            "url": "https://github.com/fixture-stacked",
+            "createdAt": "2020-06-01T00:00:00Z",
+            "isHireable": false,
+            "status": null,
+            "followers": {
+              "totalCount": 0
+            },
+            "following": {
+              "totalCount": 0
+            },
+            "socialAccounts": {
+              "nodes": []
+            },
+            "organizations": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "pinnedItems": {
+              "nodes": []
+            },
+            "repositories": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "nameWithOwner": "fixture-stacked/notes",
+                  "stargazerCount": 0,
+                  "languages": {
+                    "edges": [
+                      {
+                        "size": 1000,
+                        "node": {
+                          "name": "Go"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "contributionsCollection": {
+              "totalIssueContributions": 0,
+              "totalPullRequestContributions": 2,
+              "totalPullRequestReviewContributions": 0,
+              "restrictedContributionsCount": 0,
+              "contributionYears": [2025],
+              "contributionCalendar": {
+                "totalContributions": 0,
+                "weeks": [
+                  {
+                    "contributionDays": [
+                      {
+                        "date": "2025-03-02",
+                        "weekday": 0,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-03",
+                        "weekday": 1,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-04",
+                        "weekday": 2,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-05",
+                        "weekday": 3,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-06",
+                        "weekday": 4,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-07",
+                        "weekday": 5,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-08",
+                        "weekday": 6,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "byRepo": {
+            "contributionsCollection": {
+              "commitContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "stack-org/engine",
+                    "description": "Repository stack-org/engine.",
+                    "url": "https://github.com/stack-org/engine",
+                    "stargazerCount": 5,
+                    "primaryLanguage": {
+                      "name": "Rust"
+                    },
+                    "owner": {
+                      "login": "stack-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/37?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 3
+                  }
+                }
+              ],
+              "issueContributionsByRepository": [],
+              "pullRequestContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "stack-org/engine",
+                    "description": "Repository stack-org/engine.",
+                    "url": "https://github.com/stack-org/engine",
+                    "stargazerCount": 5,
+                    "primaryLanguage": {
+                      "name": "Rust"
+                    },
+                    "owner": {
+                      "login": "stack-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/37?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 2
+                  }
+                }
+              ],
+              "pullRequestReviewContributionsByRepository": []
+            }
+          }
+        }
       }
     },
     "yearTotals": {
@@ -5289,6 +5451,121 @@
             }
           }
         }
+      },
+      "fixture-stacked": {
+        "window": {
+          "": {
+            "data": {
+              "user": {
+                "contributionsCollection": {
+                  "pullRequestContributions": {
+                    "totalCount": 2,
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "pr-end"
+                    },
+                    "nodes": [
+                      {
+                        "pullRequest": {
+                          "number": 21,
+                          "merged": true,
+                          "repository": {
+                            "nameWithOwner": "stack-org/engine",
+                            "owner": {
+                              "login": "stack-org",
+                              "__typename": "Organization"
+                            }
+                          },
+                          "commits": {
+                            "totalCount": 2,
+                            "pageInfo": {
+                              "hasNextPage": false,
+                              "endCursor": "c-21-end"
+                            },
+                            "nodes": [
+                              {
+                                "commit": {
+                                  "oid": "3c5e7a9b1d2f40618293a4b5c6d7e8f901a2b3c4",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-stacked"
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "commit": {
+                                  "oid": "4d6f8a0c2e3a51729304b5c6d7e8f9a012b3c4d5",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-stacked"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "pullRequest": {
+                          "number": 22,
+                          "merged": true,
+                          "repository": {
+                            "nameWithOwner": "stack-org/engine",
+                            "owner": {
+                              "login": "stack-org",
+                              "__typename": "Organization"
+                            }
+                          },
+                          "commits": {
+                            "totalCount": 3,
+                            "pageInfo": {
+                              "hasNextPage": false,
+                              "endCursor": "c-22-end"
+                            },
+                            "nodes": [
+                              {
+                                "commit": {
+                                  "oid": "3c5e7a9b1d2f40618293a4b5c6d7e8f901a2b3c4",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-stacked"
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "commit": {
+                                  "oid": "4d6f8a0c2e3a51729304b5c6d7e8f9a012b3c4d5",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-stacked"
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "commit": {
+                                  "oid": "5e7a9b1d3f4b62830415c6d7e8f9a0b123c4d5e6",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-stacked"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "pullRequestCommits": {
@@ -6136,6 +6413,62 @@
               }
             }
           }
+        },
+        "stack-org/engine": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 3,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "3c5e7a9b1d2f40618293a4b5c6d7e8f901a2b3c4",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "fixture-stacked"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "oid": "4d6f8a0c2e3a51729304b5c6d7e8f9a012b3c4d5",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "fixture-stacked"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "oid": "5e7a9b1d3f4b62830415c6d7e8f9a0b123c4d5e6",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "fixture-stacked"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
         }
       },
       "all": {
@@ -6330,6 +6663,25 @@
             ]
           },
           "defaultBranchRef": null
+        },
+        "stack-org/engine": {
+          "languages": {
+            "edges": [
+              {
+                "size": 1000,
+                "node": {
+                  "name": "Rust"
+                }
+              }
+            ]
+          },
+          "defaultBranchRef": {
+            "target": {
+              "denominator": {
+                "totalCount": 6
+              }
+            }
+          }
         }
       },
       "all": {

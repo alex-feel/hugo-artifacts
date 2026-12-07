@@ -3,12 +3,11 @@
   period, and warns when it fails.
 
   Each pull request becomes a compact record: its repository and owner, its
-  number, whether it was merged, how many of its first 100 commits the person
-  authored (the commit's primary author, compared with the login the
-  snapshot returned, so both sides carry GitHub's own spelling; commits by
-  other authors are theirs, not the person's) with their object ids, and the
-  cursor of its commit list when it holds more than 100 commits. A node whose pull request is null
-  is skipped, as every remote field is guarded here.
+  number, whether it was merged, the object ids of the commits among its
+  first 100 that the person authored (github-profile/own-commits.html:
+  commits by other authors are theirs, not the person's), and the cursor of
+  its commit list when it holds more than 100 commits. A node whose pull
+  request is null is skipped, as every remote field is guarded here.
 
   Context expectations:
   - .from, .to (string)  The period's DateTime bounds.
@@ -31,9 +30,9 @@
                          the period.
   - .more (bool), .cursor (string) The connection's pageInfo.
   - .records (slice)     One (dict "repo" "owner" "ownerType" "number"
-                         "merged" "own" "oids" "total" "cursor" "more") per
-                         pull request; "oids" holds the object ids of the
-                         commits counted in "own".
+                         "merged" "oids" "total" "cursor" "more") per pull
+                         request; "oids" holds the object ids of the
+                         person's own commits.
 */}}
 
 {{- $ctx := . -}}
@@ -76,7 +75,6 @@
           {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
         {{- end -}}
       {{- end -}}
-      {{- $own := 0 -}}
       {{- $oids := slice -}}
       {{- $total := 0 -}}
       {{- $cursor := "" -}}
@@ -87,9 +85,7 @@
           {{- $more = eq (index . "hasNextPage") true -}}
           {{- $cursor = printf "%v" (or (index . "endCursor") "") -}}
         {{- end -}}
-        {{- $mine := partial "github-profile/own-commits.html" (dict "nodes" (index . "nodes") "apiLogin" $ctx.apiLogin) -}}
-        {{- $own = $mine.count -}}
-        {{- $oids = $mine.oids -}}
+        {{- $oids = partial "github-profile/own-commits.html" (dict "nodes" (index . "nodes") "apiLogin" $ctx.apiLogin) -}}
       {{- end -}}
       {{- if $repo -}}
         {{- $records = $records | append (dict
@@ -98,7 +94,6 @@
           "ownerType" $ownerType
           "number" (partial "github-profile/to-int.html" (index $pr "number"))
           "merged" (eq (index $pr "merged") true)
-          "own" $own
           "oids" $oids
           "total" $total
           "cursor" $cursor

@@ -1,8 +1,12 @@
 {{/*
-  The person's own commits in the period, per repository: the commits they
-  authored inside the pull requests they opened (the pull-request records),
-  plus their default-branch commits that none of their pull requests contains
-  (the history counts). A pure function of the work results, shared by
+  The person's own commits in the period, per repository: the distinct
+  commits they authored inside the pull requests they opened (the object ids
+  of the pull-request records), plus their default-branch commits that none
+  of their pull requests contains (the history counts). One commit can sit in
+  two of their pull requests -- a branch opened from another pull request's
+  branch carries that pull request's commits -- and it counts once, so the
+  pull-request side counts object ids rather than adding up each pull
+  request's commits. A pure function of the work results, shared by
   fetch.html (which repositories the worked-in row requests) and
   derive-commits.html (every commit number the card shows).
 
@@ -16,13 +20,23 @@
   - .merged (int)        The pull requests whose merged flag is set.
 */}}
 
-{{- $perRepo := dict -}}
+{{/* Element by element: `append` flattens a slice only into a slice of the
+     same element type. */}}
+{{- $oids := dict -}}
 {{- $merged := 0 -}}
 {{- range .prs | default (slice) -}}
-  {{- $perRepo = merge $perRepo (dict .repo (add (index $perRepo .repo | default 0) .own)) -}}
+  {{- $have := index $oids .repo | default (slice) -}}
+  {{- range .oids -}}
+    {{- $have = $have | append . -}}
+  {{- end -}}
+  {{- $oids = merge $oids (dict .repo $have) -}}
   {{- if .merged -}}
     {{- $merged = add $merged 1 -}}
   {{- end -}}
+{{- end -}}
+{{- $perRepo := dict -}}
+{{- range $repo, $list := $oids -}}
+  {{- $perRepo = merge $perRepo (dict $repo (len (uniq $list))) -}}
 {{- end -}}
 {{- range $repo, $count := .pushes | default (dict) -}}
   {{- $perRepo = merge $perRepo (dict $repo (add (index $perRepo $repo | default 0) $count)) -}}

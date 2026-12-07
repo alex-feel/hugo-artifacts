@@ -3,9 +3,10 @@
   the per-owner counts of the rollup.
 
   The person's commits in the period are the commits they authored inside
-  the pull requests they opened in the period (any state), plus their
-  default-branch commits in the period that none of their pull requests
-  contains (github-profile/commit-counts.html sums them). A number that rests
+  the pull requests they opened in the period (any state), each once however
+  many of those pull requests contain it, plus their default-branch commits
+  in the period that none of their pull requests contains
+  (github-profile/commit-counts.html counts them). A number that rests
   on a request that failed is unavailable, and nothing stands in for it:
   after a failed work request no later request was sent, so every commit
   number is unavailable; so is every commit number when GitHub withheld the

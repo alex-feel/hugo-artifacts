@@ -32,12 +32,17 @@ import {
   cannedProfile,
   element,
   elementsByClass,
+  languageRow,
   page,
   textOf,
 } from './helpers.js';
 
 const {raw} = cannedProfile();
 const R = raw.responses;
+
+// fixture-stacked opened #22 from the branch of its #21, so both pull requests
+// carry the same two commits of theirs.
+const STACKED_PAGE = 'stacked/index.html';
 
 // Rollup rows in order: [owner, commits, pull requests, issues, reviews, total].
 const ROWS = [
@@ -123,6 +128,35 @@ test('the fixture carries every case the rule decides', () => {
   );
 });
 
+test('the stacked profile carries commits two of its pull requests contain', () => {
+  // Anti-vacuity: the person's own commits of fixture-stacked's pull requests,
+  // by object id. Two of the three sit in both pull requests, so counting each
+  // pull request's own commits gives five where the distinct commits are three.
+  const nodes =
+    R.pullRequests['fixture-stacked'].window[''].data.user.contributionsCollection
+      .pullRequestContributions.nodes;
+  const holders = new Map();
+  let perPullRequest = 0;
+  for (const {pullRequest} of nodes) {
+    for (const {commit} of pullRequest.commits.nodes) {
+      if (commit.author.user.login !== 'fixture-stacked') continue;
+      perPullRequest += 1;
+      const name = `${pullRequest.repository.nameWithOwner}#${pullRequest.number}`;
+      holders.set(commit.oid, [...(holders.get(commit.oid) ?? []), name]);
+    }
+  }
+  assert.equal(holders.size, 3, 'three distinct commits of their own');
+  assert.equal(perPullRequest, 5, 'five when each pull request counts its own');
+  assert.deepEqual(
+    [...holders.values()].filter((prs) => prs.length > 1),
+    [
+      ['stack-org/engine#21', 'stack-org/engine#22'],
+      ['stack-org/engine#21', 'stack-org/engine#22'],
+    ],
+    'two commits in two pull requests of one external organization repository',
+  );
+});
+
 for (const build of BUILDS) {
   test(`[${build.name}] the rollup rows count the person's own work per owner`, () => {
     assert.deepEqual(rows(page(build.dir)), ROWS);
@@ -161,6 +195,28 @@ for (const build of BUILDS) {
     assert.equal(rows(html)[0][0], 'fixture-labs');
     assert.equal(rows(html)[0][1], 14);
     assert.equal(metric(html, 'commits'), 31);
+  });
+
+  test(`[${build.name}] a commit two of their pull requests contain counts once`, () => {
+    // #22 carries #21's two commits beside its own third. The headline, the
+    // Markdown sentence, stack-org's row and the worked-in weight of
+    // stack-org/engine (3 of its 6 default-branch commits against the 1,000
+    // bytes of Go the person owns) count three commits; counting each pull
+    // request's own commits would show five, and Rust at 45.4%.
+    const html = page(build.dir, STACKED_PAGE);
+    assert.equal(metric(html, 'commits'), 3);
+    assert.equal(metric(html, 'prs'), 2);
+    assert.deepEqual(rows(html), [['stack-org', 3, 2, 0, 0, 5]]);
+    assert.deepEqual(
+      languageRow(build.dir, STACKED_PAGE).items.map((i) => [i.name, i.pct]),
+      [
+        ['Go', '66.7'],
+        ['Rust', '33.3'],
+      ],
+    );
+    assert.deepEqual(citations(build.dir, 'stacked/index.md', 'fixture-stacked'), [
+      '[github.com/fixture-stacked](https://github.com/fixture-stacked) (last 12 months): 3 commits, 2 pull requests opened, 1 external repository, 1 organization, 0 active days',
+    ]);
   });
 
   test(`[${build.name}] the merged count is an addition, shown only when asked for`, () => {
