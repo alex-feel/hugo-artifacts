@@ -73,6 +73,16 @@
     {"errors":[{"type":"RATE_LIMIT","code":"graphql_rate_limit","message":
     "API rate limit already exceeded for user ID <id>."}]}): a refusal of the
     whole request, which nothing in it was executed for.
+  - github_profile_fixture_refuse_reset: the X-Ratelimit-Reset header that
+    refusal carries, under the spelling Hugo hands response headers over in.
+    "future" names the build day's last second plus an hour, a limit still
+    spent, so the module must not send the request again; "past" names an
+    hour before the build day began, a refusal an earlier build cached and
+    whose limit has since reset, so the module sends the request again under
+    a key naming that reset (":after-reset<epoch>:"), and the seam answers
+    that request as if nothing were refused. Absent, the refusal carries no
+    reset header and must not be sent again either. A key naming any other
+    reset raises errorf.
   - github_profile_fixture_forbid (a list): a request whose operation name or
     "<operation>:<after>" key is listed raises errorf, so a page proves that
     the module never sends it.
@@ -117,6 +127,25 @@
 {{- $after := printf "%v" (or (index $vars "after") (index $vars "a0") "") -}}
 {{- $login := printf "%v" (index $vars "login" | default "") -}}
 {{- $request := printf "%s:%s" $op $after -}}
+
+{{/* The refusal this page asks for, and the reset it names. A request whose
+     key names a reset repeats a refusal: only the refused request of a page
+     whose refusal reset in the past may do that, and only under that reset. */}}
+{{- $refused := eq (printf "%v" (page.Params.github_profile_fixture_refuse | default "")) $request -}}
+{{- $resetMode := printf "%v" (page.Params.github_profile_fixture_refuse_reset | default "") -}}
+{{- $reset := 0 -}}
+{{- if eq $resetMode "future" -}}
+  {{- $reset = add (time.AsTime (printf "%sT23:59:59Z" $buildDay)).Unix 3600 -}}
+{{- else if eq $resetMode "past" -}}
+  {{- $reset = sub (time.AsTime (printf "%sT00:00:00Z" $buildDay)).Unix 3600 -}}
+{{- end -}}
+{{- with findRESubmatch `:after-reset(\d+):` .cacheKey 1 -}}
+  {{- $repeat := index (index . 0) 1 -}}
+  {{- if not (and $refused (eq $resetMode "past") (eq $repeat (string $reset))) -}}
+    {{- errorf "[github-profile fixture] The module sent %s again under the key %q, naming a rate-limit reset no refusal of this page reported as passed." $request $.cacheKey -}}
+  {{- end -}}
+  {{- $refused = false -}}
+{{- end -}}
 
 {{- range $name := slice "from" "to" "since" "until" -}}
   {{- with index $vars $name -}}
@@ -324,7 +353,11 @@
     "errorMessage" $cls.errorMessage
     "waitHintSeconds" $cls.waitHintSeconds
   -}}
-{{- else if eq (printf "%v" (page.Params.github_profile_fixture_refuse | default "")) $request -}}
+{{- else if $refused -}}
+  {{- $headers := dict -}}
+  {{- with $reset -}}
+    {{- $headers = dict "X-Ratelimit-Remaining" (slice "0") "X-Ratelimit-Reset" (slice (string .)) -}}
+  {{- end -}}
   {{- $result = dict
     "ok" true
     "value" (dict "errors" (slice (dict
@@ -333,7 +366,7 @@
       "message" "API rate limit already exceeded for user ID 1."
     )))
     "statusCode" 200
-    "headers" (dict)
+    "headers" $headers
     "errorClass" ""
     "errorMessage" ""
     "waitHintSeconds" 0

@@ -19,8 +19,8 @@
   - .body (string)        Request body for POST calls; empty for GET.
   - .cacheKey (string)    Explicit Hugo cache key for resources.GetRemote.
                           The caller (retry loop) supplies a per-attempt key
-                          so subsequent attempts bypass any error response
-                          cached by Hugo's httpcache.Transport on prior tries.
+                          so no attempt reads the response cached for an
+                          earlier one.
   - .token (string)       Pre-resolved HUGO_GITHUB_TOKEN value, or empty.
                           Resolved once by the caller so os.Getenv is not
                           invoked repeatedly across retries.

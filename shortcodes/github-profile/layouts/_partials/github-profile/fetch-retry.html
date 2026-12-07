@@ -6,8 +6,8 @@
   The machinery is identical to the sibling shortcodes/github-repo module
   (see its fetch.html for the full rationale): 5 attempts, 30s per-attempt
   timeout, 10s backoff slack, 120s wall-clock budget per request,
-  per-attempt cache keys so a cached error response cannot poison later
-  attempts, early-break on provably-useless error classes, and a host-down
+  per-attempt cache keys so no attempt reads the response cached for an
+  earlier one, early-break on provably-useless error classes, and a host-down
   circuit breaker (hugo.Store sentinel, tripped only when NO attempt received
   any HTTP status) so a full API outage costs the build roughly one budget
   instead of one per request. Constants are intentionally NOT parameters.
@@ -37,6 +37,11 @@
                          would keep counting as open.
   - .token (string)      The resolved HUGO_GITHUB_TOKEN value.
   - .tokenFp (string)    A short digest of the token, named in the key.
+  - .refusalReset (int)  Optional. The rate-limit reset, in UTC epoch
+                         seconds, of a cached refusal this request replaces
+                         (github-profile/graphql-request.html), named in the
+                         key so the request reaches GitHub instead of the
+                         cached refusal; 0 or absent for an ordinary request.
 
   Returns (dict):
   - .result (dict)          The last attempt's github-profile/fetch-once.html
@@ -78,6 +83,10 @@
      the same for a token change, since a GraphQL rejection is a 200 envelope
      that Hugo's response cache stores as a success. */}}
 {{- $digest := substr (md5 $ctx.body) 0 8 -}}
+{{- $refusal := "" -}}
+{{- with $ctx.refusalReset -}}
+  {{- $refusal = printf ":after-reset%d" . -}}
+{{- end -}}
 
 {{- $result := dict
   "ok" false
@@ -110,7 +119,7 @@
     {{- else if and (gt $attempt 1) (eq $result.errorClass "secondary-rate-limit") (gt (mul $result.waitHintSeconds 1000) $remainingMs) -}}
       {{/* Secondary rate-limit reset window exceeds remaining budget. */}}
     {{- else -}}
-      {{- $cacheKey := printf "github-profile:%s:%s:%s:%s:%s:attempt%d" $ctx.user $ctx.kind $ctx.day $ctx.tokenFp $digest $attempt -}}
+      {{- $cacheKey := printf "github-profile:%s:%s:%s:%s:%s%s:attempt%d" $ctx.user $ctx.kind $ctx.day $ctx.tokenFp $digest $refusal $attempt -}}
       {{- $result = partial "github-profile/fetch-once.html" (dict
         "url" "https://api.github.com/graphql"
         "method" "post"
