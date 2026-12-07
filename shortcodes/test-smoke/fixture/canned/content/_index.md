@@ -2,7 +2,7 @@
 title: 'Shortcode Smoke Fixture, Canned Answers'
 ---
 
-Each time-bearing shortcode is called three times against one canned record: without its display parameter, with `relative`, and with `none`. The record is the same for all three calls, so the call without the parameter is the positive control for the other two. Only the canned build reads this directory, and its seam answers every request, so these calls fetch nothing.
+Every variant that shows a time label is called three times against one canned record: without its display parameter, with `relative`, and with `none`. That is the `github-repo` card and hero and the `hf-space` and `arxiv-paper` heroes. The record is the same for all three calls, so the call without the parameter is the positive control for the other two. Only the canned build reads this directory, and its seam answers every request, so these calls fetch nothing.
 
 ## github-repo default
 
@@ -15,6 +15,18 @@ Each time-bearing shortcode is called three times against one canned record: wit
 ## github-repo none
 
 {{< github-repo url="https://github.com/canned-owner/canned-repo" updated="none" >}}
+
+## github-repo hero default
+
+{{< github-repo url="https://github.com/canned-owner/canned-repo" variant="hero" >}}
+
+## github-repo hero relative
+
+{{< github-repo url="https://github.com/canned-owner/canned-repo" variant="hero" updated="relative" >}}
+
+## github-repo hero none
+
+{{< github-repo url="https://github.com/canned-owner/canned-repo" variant="hero" updated="none" >}}
 
 ## hf-space default
 

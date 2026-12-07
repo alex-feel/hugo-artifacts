@@ -1,7 +1,7 @@
 {{/*
   TEST SEAM, mounted only by the canned build (fixture/canned.toml). It shadows
   the module's single network attempt -- the one partial that calls
-  resources.GetRemote -- and answers from the record below instead, so the
+  resources.GetRemote -- and answers from the records below instead, so the
   module's real fetch.html, its retry loop and its normalization run exactly as
   they would against GitHub while nothing leaves the machine.
 
@@ -10,9 +10,12 @@
   waitHintSeconds. A URL nothing is canned for fails the build with errorf
   naming it, so a request the module starts sending cannot pass unanswered.
 
-  pushed_at is the fixed 2023-01-27T10:00:00Z that the home layout's time
-  probes also use, which makes every label this record produces a build-time
-  constant the spec can compare against.
+  Two records answer: the repository itself, which every fetching variant
+  requests, and its weekly commit participation, which the hero variant
+  requests on top for its sparkline. pushed_at is the fixed
+  2023-01-27T10:00:00Z that the home layout's time probes also use, which
+  makes every label these records produce a build-time constant the spec can
+  compare against.
 */}}
 
 {{- $answers := dict
@@ -26,6 +29,20 @@
     "license" (dict "spdx_id" "MIT")
     "topics" (slice)
     "pushed_at" "2023-01-27T10:00:00Z"
+  )
+  "https://api.github.com/repos/canned-owner/canned-repo/stats/participation" (dict
+    "all" (slice
+      0 1 0 2 3 1 0 4 2 1 0 0 3
+      5 2 1 0 2 4 1 3 0 0 1 2 6
+      3 1 0 2 1 4 2 0 1 3 2 5 1
+      0 2 1 3 0 4 2 1 0 2 3 1 2
+    )
+    "owner" (slice
+      0 1 0 1 2 1 0 3 2 1 0 0 2
+      4 2 1 0 1 3 1 2 0 0 1 2 5
+      2 1 0 2 1 3 2 0 1 2 2 4 1
+      0 2 1 2 0 3 2 1 0 2 2 1 2
+    )
   )
 -}}
 
