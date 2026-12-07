@@ -1,14 +1,14 @@
 {{/*
   Performs a single HTTP attempt against the GitHub API and normalizes the
   outcome into a stable result dict. This partial is the per-attempt unit
-  driven by the retry loop in `github-profile/fetch-retry.html`. It is
-  transport-generic: the same contract serves the GraphQL endpoint (a POST
-  with a JSON body) and the REST Search endpoint (a plain GET).
+  driven by the retry loop in `github-profile/fetch-retry.html`, which sends
+  every request of this module to the GraphQL endpoint as a POST with a JSON
+  body.
 
   Why this partial exists:
   - Encapsulates the "build options + call resources.GetRemote inside try +
-    classify the failure" sequence shared by every endpoint this module
-    calls.
+    classify the failure" sequence shared by every request this module
+    sends.
   - Hides Hugo's `.Err.Cause.Data.{StatusCode,Body,Headers}` surface behind a
     narrow output contract -- callers see only `ok`, `value`, `statusCode`,
     `headers`, `errorClass`, `errorMessage`, `waitHintSeconds`.
@@ -66,8 +66,8 @@
 {{- $timeout := .timeout | default "30s" -}}
 
 {{/* Build request headers. The X-GitHub-Api-Version pin protects us against
-     future breaking changes; the Accept header opts into the JSON v3 schema
-     (harmless for GraphQL, required for REST). POST bodies are JSON. */}}
+     future breaking changes; the Accept header names GitHub's JSON media
+     type. POST bodies are JSON. */}}
 {{- $headers := dict
   "Accept" "application/vnd.github+json"
   "X-GitHub-Api-Version" "2022-11-28"
