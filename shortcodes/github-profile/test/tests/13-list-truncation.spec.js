@@ -2,12 +2,14 @@
 //
 // Three list sections cut rows -- the rollup and contributed lists by a
 // derive-side cap each with its own shortcode parameter, the membership
-// list by the query's fixed page size -- and before this contract every cut
-// was silent: a reader could not tell a complete list from one whose rows
-// went missing, and a headline metric above it could name a bigger number
-// with nothing on the page explaining the difference. Now every list
-// carries its true total in data-total, and a visible localized "and N
-// more" note follows exactly when the rendered rows fall short of it.
+// list by the query's fixed page size. A silent cut would leave a reader
+// unable to tell a complete list from one whose rows went missing, while a
+// headline metric above it named a bigger number with nothing on the page
+// explaining the difference. So every list carries its true total in
+// data-total, and a visible localized "and N more" note follows exactly when
+// the rendered rows fall short of it. The one exception is the rollup after a
+// failed or withheld work request, whose owner count is unknown: it carries
+// neither, which 18-failure-arms.spec.js asserts.
 //
 // The contributed list's total is the number of distinct repositories the
 // person contributed to in the period -- the headline's external repositories

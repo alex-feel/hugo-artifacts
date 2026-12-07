@@ -8,12 +8,13 @@
   counts. A row whose commit count is unavailable (a work request failed, or
   GitHub withheld one of the owner's repositories) carries no commit stat,
   no data-commits and no data-total, because a total without it would
-  silently drop commits; nothing stands in for it. The list then carries no
-  data-total and no remainder note either, because an owner known only
-  through the person's commits drops out of the rows while its count is
-  unknown, so the owner count would be incomplete too; the rows still show
-  the numbers they have. The list names its owner-type selection in
-  data-owners, so the claim always matches the rows.
+  silently drop commits; nothing stands in for it. Whenever a commit count is
+  unavailable (orgRollupComplete false), the list carries no data-total and
+  no remainder note either, because an owner known only through the person's
+  commits drops out of the rows while its count is unknown, so the owner
+  count would be incomplete too; the rows still show the numbers they have.
+  The list names its owner-type selection in data-owners, so the claim always
+  matches the rows.
 
   Each stat carries a real unit word in the text layer
   (github-profile__org-roll-stat-unit) and the stats are separated by real
