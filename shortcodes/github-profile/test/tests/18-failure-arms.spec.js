@@ -22,7 +22,9 @@ import {
   FAILURE_BUILD,
   FAILURE_PAGES,
   attrValue,
+  cannedRollupOwners,
   citations,
+  contentCall,
   element,
   elementsByClass,
   extractedText,
@@ -540,5 +542,85 @@ test('[failure] a warning names the footprint exactly when the card omits it', (
     'pr-page-refused',
     'mixed-pr-commits-withheld',
     'own-history',
+    'peer-history',
+    'peer-history-organizations',
   ]);
+});
+
+// The rollup list publishes its owner count and remainder note only while every
+// commit count is complete, so a failed or withheld work request omits both
+// whenever the period holds an owner the call's org-rollup-owners keeps -- the
+// owners with no number but their commits leave the rows with them, and when
+// every owner is one of those, the rollup shows no row at all. The warning names
+// the two from the same data, so it holds them exactly when the card omits them.
+// Only a call that renders the rollup shows the card's side.
+
+test('[failure] a warning names the rollup owner count exactly when the card omits it', () => {
+  const named = "the rollup list's owner count and remainder note";
+  const naming = [];
+  const silent = [];
+  for (const name of FAILURE_PAGES) {
+    const file = name.startsWith('ru/') ? `${name.slice(3)}.ru` : name;
+    const call = contentCall('content-failure', `${file}.md`);
+    if (!(call.sections ?? '').split(',').includes('org-rollup')) continue;
+    const warnings = warningsOf(file);
+    assert.equal(warnings.length, 1, `${name}: one warning`);
+    const names = warnings[0].includes(named);
+    const list = element(at(name), 'github-profile__org-rollup');
+    const published = list !== null && attrValue(list.openTag, 'data-total') !== null;
+    const owners = cannedRollupOwners(call.user, call['org-rollup-owners']);
+    const omitted = owners.length > 0 && !published;
+    assert.equal(
+      names,
+      omitted,
+      `${name}: the warning names the owner count (${names}), the card omits it (${omitted})`,
+    );
+    (names ? naming : silent).push(name);
+  }
+  // Both sides carry subjects. Naming: fixture-dev's failed and withheld
+  // requests (rows without the count), fixture-wide's (wide-org is known
+  // through commits alone, so no row is left) and fixture-peer's under "all".
+  // Silent: the yearly fallback, whose counts are complete; the withheld
+  // lists, which leave no owner to count and name the whole rollup instead;
+  // and fixture-peer under "organizations", whose only owner is a user account.
+  assert.deepEqual(naming, [
+    'pr-page',
+    'history',
+    'pr-commits',
+    'withheld',
+    'history-batches',
+    'history-refused',
+    'pr-commits-refused',
+    'pr-page-refused',
+    'peer-history',
+  ]);
+  assert.deepEqual(silent, ['years', 'restricted', 'peer-history-organizations']);
+});
+
+test('[failure] the owner filter decides whether a failure leaves an owner count to omit', () => {
+  // The same profile and the same failed request: under "all" peer-maintainer,
+  // a user account, keeps its row through its pull request and the list
+  // publishes no owner count; under "organizations" the rollup keeps no owner.
+  const all = at('peer-history');
+  const list = element(all, 'github-profile__org-rollup');
+  assert.equal(attrValue(list.openTag, 'data-total'), null, 'no owner count');
+  assert.equal(attrValue(list.openTag, 'data-owners'), 'all');
+  const section = element(all, 'github-profile__section--org-rollup');
+  assert.equal(element(section.inner, 'github-profile__more'), null, 'no remainder note');
+  assert.deepEqual(
+    rows(all).map((r) => [r.org, r.commits, r.total]),
+    [['peer-maintainer', null, null]],
+  );
+  const organizations = at('peer-history-organizations');
+  assert.equal(element(organizations, 'github-profile__section--org-rollup'), null, 'no rollup');
+  assert.equal(metrics(organizations).commits, undefined, 'no commit count');
+  // Each call renders its Markdown output too, which sends the same failed
+  // request and prints its warning through the same owner filter: one line
+  // per page is what shows the two renders agree.
+  for (const name of ['peer-history', 'peer-history-organizations']) {
+    assert.deepEqual(citations(FAILURE_BUILD.dir, `${name}/index.md`, 'fixture-peer'), [
+      '[github.com/fixture-peer](https://github.com/fixture-peer) (last 12 months): 1 pull request opened, 1 external repository, 0 active days',
+    ]);
+    assert.equal(warningsOf(name).length, 1, `${name}: one warning`);
+  }
 });

@@ -23,18 +23,21 @@
   once.
 
   Parameters: identical to github-profile.html. user, history, merged-prs,
-  show-streak, show-rank, and name feed the shared fetch/derive layer;
-  variant, sections, avatar, attribution, class, language-scope, as-of,
-  org-rollup-limit, org-rollup-owners, and contributed-limit shape only the
-  HTML widget and are accepted here for call-site compatibility and ignored
-  -- this variant renders no language row, no rollup, no contributed list and
-  no current fact. Parameter validation (missing or malformed user, invalid
-  enums) lives in the HTML entry template, which renders the same page in the
-  HTML output format and already stops the build with errorf; this template
-  does not duplicate those checks and renders nothing when the user parameter
-  is absent or malformed, and it normalizes an invalid history to the default
-  so no malformed API request is issued while the HTML side is failing the
-  build.
+  show-streak, show-rank, and name feed the shared fetch/derive layer, and
+  org-rollup-owners reaches the fetch layer too, because a failed work
+  request's warning names the rollup's owner count from the owners it keeps,
+  and both renders must print the same line; variant, sections, avatar,
+  attribution, class, language-scope, as-of, org-rollup-limit, and
+  contributed-limit shape only the HTML widget and are accepted here for
+  call-site compatibility and ignored -- this variant renders no language
+  row, no rollup, no contributed list and no current fact. Parameter
+  validation (missing or malformed user, invalid enums) lives in the HTML
+  entry template, which renders the same page in the HTML output format and
+  already stops the build with errorf; this template does not duplicate those
+  checks and renders nothing when the user parameter is absent or malformed,
+  and it normalizes an invalid history or org-rollup-owners to the default so
+  no malformed API request or warning is issued while the HTML side is
+  failing the build.
 
   Usage (identical calls; the output format picks the template):
     github-profile user="alex-feel"
@@ -50,6 +53,13 @@
 {{- $showRank := eq (lower (printf "%v" (.Get "show-rank" | default false))) "true" -}}
 {{- $mergedPrs := eq (lower (printf "%v" (.Get "merged-prs" | default false))) "true" -}}
 {{- $name := .Get "name" | default "" -}}
+{{/* Resolved exactly as the HTML entry template resolves it, so a failed work
+     request's warning names the rollup's owner count from the same owners in
+     both renders and Hugo prints it once. */}}
+{{- $orgRollupOwners := .Get "org-rollup-owners" | default "all" -}}
+{{- if not (in (slice "all" "organizations") $orgRollupOwners) -}}
+  {{- $orgRollupOwners = "all" -}}
+{{- end -}}
 
 {{- $out := "" -}}
 {{- if findRE `^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$` $user -}}
@@ -57,6 +67,7 @@
     "user" $user
     "history" $history
     "needsWork" true
+    "orgRollupOwners" $orgRollupOwners
     "position" .Position
   ) -}}
   {{- $d := partial "github-profile/derive.html" (dict

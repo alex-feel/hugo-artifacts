@@ -1,0 +1,41 @@
+{{/*
+  The owners the period's per-organization rollup can hold: the owners of
+  the repositories on the period's four by-repository lists, the person's own
+  account excluded. Under org-rollup-owners "organizations" only
+  Organization-typed owners count -- an owner node that resolved without its
+  __typename is dropped too, because the filter keeps only what it can prove.
+
+  github-profile/derive-rollup.html groups the period's work by exactly these
+  owners, and github-profile/work-omission.html decides from the same set
+  whether an incomplete commit count omits the rollup's owner count, for the
+  card and for the warnings alike.
+
+  Context expectations:
+  - .lists (dict)        The period's by-repository lists, keyed commit,
+                         issue, pr and review (github-profile/derive-period.html).
+  - .login (string)      The person's own login.
+  - .orgRollupOwners (string) "organizations" keeps organizations only; any
+                         other value keeps every owner.
+
+  Returns: a slice of owner logins, each once, in the order the lists name
+  them (commit, issue, pull request, review).
+*/}}
+
+{{- $login := .login -}}
+{{- $organizationsOnly := eq .orgRollupOwners "organizations" -}}
+{{- $owners := slice -}}
+{{- range $key := slice "commit" "issue" "pr" "review" -}}
+  {{- range index $.lists $key | default (slice) -}}
+    {{- with index . "repository" -}}
+      {{- with index . "owner" -}}
+        {{- $ownerLogin := printf "%v" (or (index . "login") "") -}}
+        {{- $ownerType := printf "%v" (or (index . "__typename") "") -}}
+        {{- if and $ownerLogin (ne $ownerLogin $login) (or (not $organizationsOnly) (eq $ownerType "Organization")) (not (in $owners $ownerLogin)) -}}
+          {{- $owners = $owners | append $ownerLogin -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $owners -}}

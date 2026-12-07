@@ -77,6 +77,34 @@ export function contentLine(dir, file) {
   return index + 1;
 }
 
+// The named arguments of a fixture page's shortcode call, as written.
+export function contentCall(dir, file) {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const source = readFileSync(join(here, '..', 'fixture', dir, file), 'utf8');
+  const line = source.split(/\r?\n/).find((l) => l.startsWith('{{< github-profile'));
+  if (line === undefined) throw new Error(`no github-profile call in ${dir}/${file}`);
+  return Object.fromEntries([...line.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+}
+
+// The owners a login's rollup can hold over the 12-month window: the owners of
+// the canned snapshot's four by-repository lists, the person's own account
+// excluded, and only organizations under org-rollup-owners="organizations". A
+// snapshot whose lists were withheld holds none.
+export function cannedRollupOwners(login, owners = 'all') {
+  const {raw} = cannedProfile();
+  const lists = raw.responses.snapshot[login]?.data?.byRepo?.contributionsCollection ?? {};
+  const found = new Set();
+  for (const entries of Object.values(lists)) {
+    for (const {repository} of entries ?? []) {
+      const owner = repository?.owner;
+      if (!owner?.login || owner.login === login) continue;
+      if (owners === 'organizations' && owner.__typename !== 'Organization') continue;
+      found.add(owner.login);
+    }
+  }
+  return [...found].sort();
+}
+
 export function read(rel, dir = normalDir) {
   return readFileSync(join(dir, rel), 'utf8');
 }
@@ -152,6 +180,8 @@ export const FAILURE_PAGES = [
   'mixed-pr-commits',
   'mixed-pr-commits-withheld',
   'own-history',
+  'peer-history',
+  'peer-history-organizations',
 ];
 
 const VOID_ELEMENTS = new Set([

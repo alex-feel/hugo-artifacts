@@ -11,6 +11,6 @@ outputs:
   - 'markdown'
 ---
 
-The second page of the pull-request chain answers HTTP 502 on every attempt. The card then sends no further work request -- no commit page, no history page, no worked-in request, which the front matter forbids -- and omits every number that depends on them: the commit count, the merged count, the activity score, every row's commits, the rollup list's owner count and the worked-in row. Pull requests opened, issues and reviews come from the snapshot and stay.
+The second page of the pull-request chain answers HTTP 502 on every attempt. The card then sends no further work request -- no commit page, no history page, no worked-in request, which the front matter forbids -- and omits every number that depends on them: the commit count, the merged count, the activity score, every row's commits, the rollup list's owner count and remainder note, and the worked-in row, each of which the warning names. Pull requests opened, issues and reviews come from the snapshot and stay.
 
 {{< github-profile user="fixture-dev" sections="headline,org-rollup,languages" language-scope="worked-in" merged-prs="true" show-rank="true" avatar="none" >}}

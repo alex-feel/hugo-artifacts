@@ -18,14 +18,14 @@
   incomplete too: an owner known only through the person's commits has
   nothing else to show and drops out of the rows while its commit count is
   unknown, so the count of owners and the remainder note built from it would
-  both rest on the missing counts. orgRollupComplete says whether every
-  commit count is available -- no work request failed and GitHub withheld no
-  entry -- and the renderer publishes neither number when it is not.
+  both rest on the missing counts. orgRollupComplete says whether the owner
+  count is complete, as github-profile/work-omission.html decides it for the
+  card and the warnings alike: it is not after a failed work request or any
+  withheld entry, and the renderer then publishes neither number.
 
-  Under orgRollupOwners "organizations" only Organization-typed owners enter
-  the grouping at all -- an owner node that resolved without its __typename is
-  dropped too, because the filter keeps only what it can prove -- so
-  orgRollupTotal, the cap, and the remainder note count only kept owners.
+  The owners are github-profile/rollup-owners.html's: under orgRollupOwners
+  "organizations" only Organization-typed owners enter the grouping at all,
+  so orgRollupTotal, the cap, and the remainder note count only kept owners.
 
   Context expectations:
   - .lists (dict)        The period's by-repository lists
@@ -46,13 +46,18 @@
                          by shown descending and capped at orgRollupLimit.
   - orgRollupTotal (int) The owner count before the cap; meaningful only when
                          orgRollupComplete.
-  - orgRollupComplete (bool) Every commit count is available, so
-                         orgRollupTotal counts every owner the period holds.
+  - orgRollupComplete (bool) No incomplete commit count leaves the owner count
+                         unknown, so orgRollupTotal counts every owner the
+                         period holds.
 */}}
 
-{{- $login := .login -}}
-{{- $orgRollupOwners := .orgRollupOwners -}}
 {{- $commits := .commits -}}
+{{- $owners := partial "github-profile/rollup-owners.html" (dict "lists" .lists "login" .login "orgRollupOwners" .orgRollupOwners) -}}
+{{- $omission := partial "github-profile/work-omission.html" (dict
+  "rollupOwners" $owners
+  "all" $commits.allUnavailable
+  "repos" $commits.unavailableRepos
+) -}}
 
 {{/* Walked in the order commit, issue, pull request, review: an owner's
      avatar comes from the first list that carries one. */}}
@@ -79,7 +84,7 @@
     {{- with index . "contributions" -}}
       {{- $count = partial "github-profile/to-int.html" (index . "totalCount") -}}
     {{- end -}}
-    {{- if and $ownerLogin (ne $ownerLogin $login) (or (ne $orgRollupOwners "organizations") (eq $ownerType "Organization")) -}}
+    {{- if in $owners $ownerLogin -}}
       {{- $entry := dict "login" $ownerLogin "type" $ownerType "avatarUrl" "" "issues" 0 "prs" 0 "reviews" 0 -}}
       {{- with index $roll $ownerLogin -}}
         {{- $entry = . -}}
@@ -98,7 +103,6 @@
 {{- end -}}
 
 {{- $orgRollup := slice -}}
-{{- $complete := and (not $commits.allUnavailable) (eq (len $commits.unavailableOwners) 0) -}}
 {{- range $ownerLogin, $entry := $roll -}}
   {{- $available := and (not $commits.allUnavailable) (not (in $commits.unavailableOwners $ownerLogin)) -}}
   {{- $shown := add $entry.issues $entry.prs $entry.reviews -}}
@@ -121,4 +125,4 @@
   {{- $orgRollup = first .orgRollupLimit $orgRollup -}}
 {{- end -}}
 
-{{- return (dict "orgRollup" $orgRollup "orgRollupTotal" $orgRollupTotal "orgRollupComplete" $complete) -}}
+{{- return (dict "orgRollup" $orgRollup "orgRollupTotal" $orgRollupTotal "orgRollupComplete" (not $omission.rollup)) -}}

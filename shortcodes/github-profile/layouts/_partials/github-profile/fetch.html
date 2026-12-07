@@ -46,6 +46,10 @@
                          shows a number or a list the work requests feed.
   - .languageScope (string) "owned" or "worked-in". Optional; only
                          "worked-in" sends the worked-in language request.
+  - .orgRollupOwners (string) The call's org-rollup-owners ("all" or
+                         "organizations"), so a work request's warning names
+                         the rollup's owner count exactly when the card omits
+                         it. Both entry templates pass it, resolved alike.
   - .position (text.Position) Shortcode call position (used in warnings).
 
   Returns (dict):
@@ -79,6 +83,7 @@
 {{- $history := .history -}}
 {{- $position := .position -}}
 {{- $languageScope := .languageScope | default "" -}}
+{{- $orgRollupOwners := .orgRollupOwners | default "all" -}}
 
 {{- $day := partial "github-profile/build-day.html" "" -}}
 {{- $window := partial "github-profile/window.html" (dict "day" $day "history" $history) -}}
@@ -225,9 +230,14 @@
       {{- end -}}
     {{- end -}}
     {{/* The repositories whose place in the footprint rests on their commit
-         counts alone, so a work request's warning names the footprint
-         exactly when its failure or withheld entry makes the card omit it. */}}
-    {{- $work = merge $work (dict "commitOnly" (partial "github-profile/commit-only-repos.html" (dict "lists" $lists "login" $apiLogin))) -}}
+         counts alone, and the owners the rollup keeps, so a work request's
+         warning names the footprint and the rollup's owner count exactly when
+         its failure or withheld entry makes the card omit them
+         (github-profile/work-omission.html). */}}
+    {{- $work = merge $work (dict
+      "commitOnly" (partial "github-profile/commit-only-repos.html" (dict "lists" $lists "login" $apiLogin))
+      "rollupOwners" (partial "github-profile/rollup-owners.html" (dict "lists" $lists "login" $apiLogin "orgRollupOwners" $orgRollupOwners))
+    ) -}}
 
     {{- $prs := partial "github-profile/fetch-pull-requests.html" (merge $work (dict "chains" $chains)) -}}
     {{- $workResult := dict

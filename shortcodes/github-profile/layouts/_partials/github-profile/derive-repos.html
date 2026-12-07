@@ -16,7 +16,7 @@
   a work request failed, or GitHub withheld the repository's entry -- nobody
   can tell whether it belongs, so the repository count, the organization
   count and the list are unavailable together, and nothing stands in for
-  them (github-profile/footprint-omission.html). A repository from the
+  them (github-profile/work-omission.html). A repository from the
   issue, pull-request or review lists needs no commit count, so the
   footprint stays available when every commit-list repository is on one of
   those lists too. The lists hold at most 100 repositories each per period
@@ -44,7 +44,7 @@
 
 {{- $login := .login -}}
 {{- $commits := .commits -}}
-{{- $omission := partial "github-profile/footprint-omission.html" (dict
+{{- $omission := partial "github-profile/work-omission.html" (dict
   "commitOnly" (partial "github-profile/commit-only-repos.html" (dict "lists" .lists "login" $login))
   "all" $commits.allUnavailable
   "repos" $commits.unavailableRepos
@@ -94,4 +94,4 @@
   {{- $contributed = first .contributedLimit $contributed -}}
 {{- end -}}
 
-{{- return (dict "available" (not $omission.omitted) "externalRepos" $externalRepos "externalOrgs" (len $orgs) "contributed" $contributed) -}}
+{{- return (dict "available" (not $omission.footprint) "externalRepos" $externalRepos "externalOrgs" (len $orgs) "contributed" $contributed) -}}
