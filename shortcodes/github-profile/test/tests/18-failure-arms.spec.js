@@ -10,7 +10,10 @@
 // work request -- the pages forbid them, so the seam fails the build if one
 // is sent -- and omits every commit-derived number. A failed yearly request
 // under history="all" falls back to the last 12 months and says so.
-// 05-build-log.spec.js pins the one warning each page causes.
+// 05-build-log.spec.js pins the one warning each page causes; the two pages
+// whose failing key would fail a later request too also read their own
+// warnings here, because one warning there is what shows the later request
+// was never sent.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -19,11 +22,21 @@ import {
   element,
   elementsByClass,
   extractedText,
+  logLines,
   page,
   textOf,
 } from './helpers.js';
 
 const at = (name) => page(FAILURE_BUILD.dir, `${name}/index.html`);
+
+// The failure build's warnings whose position names the page's own content
+// file, which is where the module points every warning of that page's call.
+function warningsOf(name) {
+  const position = new RegExp(`content-failure[\\\\/]${name}\\.md:\\d+:\\d+"?$`);
+  return logLines(FAILURE_BUILD.name).filter(
+    (line) => line.startsWith('WARN') && position.test(line),
+  );
+}
 
 function metrics(html) {
   const strip = element(html, 'github-profile__section--headline');
@@ -175,10 +188,26 @@ test('[failure] a failed pull-request chain stops the later chains', () => {
   assert.equal(m.prs, 10, 'pull requests opened, summed over the years, stay');
   assert.equal(m.commits, undefined);
   assert.equal(m['prs-merged'], undefined);
+  // The failing key also matches the first page of the 2024 and 2025 chains,
+  // so a second warning here would mean a later chain was still requested.
+  const warnings = warningsOf('pr-chain');
+  assert.equal(warnings.length, 1, `exactly one warning:\n${warnings.join('\n')}`);
+  assert.ok(
+    warnings[0].includes('Failed to fetch pull-request page 1 (year 2023)'),
+    `the warning names the first chain: ${warnings[0]}`,
+  );
 });
 
 test('[failure] a failed history request among two stops the second', () => {
   assert.equal(metrics(at('history-batches')).commits, undefined);
+  // The failing key also matches the second request (one repository), so a
+  // second warning here would mean it was still sent.
+  const warnings = warningsOf('history-batches');
+  assert.equal(warnings.length, 1, `exactly one warning:\n${warnings.join('\n')}`);
+  assert.ok(
+    warnings[0].includes('Failed to fetch default-branch history page 1 for 10 repositories'),
+    `the warning names the first request of ten: ${warnings[0]}`,
+  );
 });
 
 test('[failure] withheld commit lists omit every commit number, never a short count', () => {
