@@ -41,8 +41,8 @@
   failing the build.
 
   Usage (identical calls; the output format picks the template):
-    github-profile user="alex-feel"
-    -> [github.com/alex-feel](https://github.com/alex-feel) (last 12 months): 1.9k commits, ...
+    github-profile user="octocat"
+    -> [github.com/octocat](https://github.com/octocat) (last 12 months): 1.9k commits, ...
 */}}
 
 {{- $user := .Get "user" | default "" -}}
