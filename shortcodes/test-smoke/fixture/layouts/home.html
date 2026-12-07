@@ -81,19 +81,14 @@
   <div id="time-probe-ax-revised">{{ partial "arxiv-paper/revised.html" (dict "published" "2020-01-01T00:00:00Z" "updated" $fixed "mode" "date") }}</div>
   <div id="time-probe-ax-revised-none">{{ partial "arxiv-paper/revised.html" (dict "published" "2020-01-01T00:00:00Z" "updated" $fixed "mode" "none") }}</div>
   <div id="time-probe-ax-revised-equal">{{ partial "arxiv-paper/revised.html" (dict "published" $fixed "updated" $fixed "mode" "date") }}</div>
-  {{/* Variant-partial probes: each module's time-bearing variant rendered
-       from a synthetic data dict, which is the only way any build in this
-       repository executes the hf-space and arxiv-paper hero templates at all
-       (the live invocations use the default card variant) and the only
-       deterministic proof that the variant reads the mode under the key the
-       entry template merges (updatedMode / revisedMode). The dicts mirror the
-       normalized shape fetch.html returns. */}}
-  <div id="variant-probe-gr-date">{{ partial "github-repo/card.html" (dict "apiOk" true "extraClass" "" "fullName" "probe/repo" "url" "https://github.com/probe/repo" "owner" "probe" "name" "repo" "description" "Probe description." "language" "Go" "langColor" "#00ADD8" "stars" 5 "starsFormatted" "5" "forks" 2 "forksFormatted" "2" "license" "MIT" "updatedISO" $fixed "updatedMode" "date") }}</div>
-  <div id="variant-probe-gr-none">{{ partial "github-repo/card.html" (dict "apiOk" true "extraClass" "" "fullName" "probe/repo" "url" "https://github.com/probe/repo" "owner" "probe" "name" "repo" "description" "Probe description." "language" "Go" "langColor" "#00ADD8" "stars" 5 "starsFormatted" "5" "forks" 2 "forksFormatted" "2" "license" "MIT" "updatedISO" $fixed "updatedMode" "none") }}</div>
-  <div id="variant-probe-hf-date">{{ partial "hf-space/hero.html" (dict "apiOk" true "extraClass" "" "id" "probe/space" "url" "https://huggingface.co/spaces/probe/space" "owner" "probe" "name" "space" "title" "Probe" "emoji" "" "description" "" "sdk" "gradio" "sdkLabel" "Gradio" "sdkVersion" "" "hardware" "" "hardwareLabel" "" "likesCount" 5 "likesFormatted" "5" "updatedISO" $fixed "updatedMode" "date" "tags" (slice) "colorFrom" "" "colorTo" "" "colorFromHex" "" "colorToHex" "") }}</div>
-  <div id="variant-probe-hf-none">{{ partial "hf-space/hero.html" (dict "apiOk" true "extraClass" "" "id" "probe/space" "url" "https://huggingface.co/spaces/probe/space" "owner" "probe" "name" "space" "title" "Probe" "emoji" "" "description" "" "sdk" "gradio" "sdkLabel" "Gradio" "sdkVersion" "" "hardware" "" "hardwareLabel" "" "likesCount" 5 "likesFormatted" "5" "updatedISO" $fixed "updatedMode" "none" "tags" (slice) "colorFrom" "" "colorTo" "" "colorFromHex" "" "colorToHex" "") }}</div>
-  <div id="variant-probe-ax-date">{{ partial "arxiv-paper/hero.html" (dict "apiOk" true "extraClass" "" "id" "0000.00000" "version" 2 "absURL" "https://arxiv.org/abs/0000.00000" "pdfURL" "https://arxiv.org/pdf/0000.00000" "title" "Probe paper" "abstract" "" "tldr" "" "authors" (slice "A. Probe") "authorCount" 1 "categories" (slice) "published" "2020-01-01T00:00:00Z" "updated" $fixed "publishedYear" "2020" "revisedMode" "date" "venue" "" "hasCitations" false "citationCount" 0 "metricsAsOf" "" "hasUpvotes" false "upvotes" 0 "codeRepo" "" "hasCodeStars" false "codeStars" 0 "aiKeywords" (slice) "primaryCategory" "" "primaryCategoryLabel" "" "primaryArchive" "" "primaryGroup" "") }}</div>
-  <div id="variant-probe-ax-none">{{ partial "arxiv-paper/hero.html" (dict "apiOk" true "extraClass" "" "id" "0000.00000" "version" 2 "absURL" "https://arxiv.org/abs/0000.00000" "pdfURL" "https://arxiv.org/pdf/0000.00000" "title" "Probe paper" "abstract" "" "tldr" "" "authors" (slice "A. Probe") "authorCount" 1 "categories" (slice) "published" "2020-01-01T00:00:00Z" "updated" $fixed "publishedYear" "2020" "revisedMode" "none" "venue" "" "hasCitations" false "citationCount" 0 "metricsAsOf" "" "hasUpvotes" false "upvotes" 0 "codeRepo" "" "hasCodeStars" false "codeStars" 0 "aiKeywords" (slice) "primaryCategory" "" "primaryCategoryLabel" "" "primaryArchive" "" "primaryGroup" "") }}</div>
+  {{/* The relative label of the fixed date, which the canned build's records
+       carry as their timestamp: what a call passing the display parameter as
+       "relative" must publish there. It moves with the build's clock, so the
+       canned-build spec compares against this value instead of a literal. */}}
+  <div id="canned-relative-probe"
+       data-gr="{{ partial "github-repo/time-label.html" (dict "iso" $fixed "mode" "relative") }}"
+       data-hf="{{ partial "hf-space/time-label.html" (dict "iso" $fixed "mode" "relative") }}"
+       data-ax="{{ partial "arxiv-paper/time-label.html" (dict "iso" $fixed "mode" "relative") }}"></div>
   {{/* Rate-limit probes: github-repo's classifier fed failed responses whose
        headers are keyed the way Hugo hands them to a template -- Go's
        canonical spelling (X-Ratelimit-Remaining, X-Ratelimit-Reset), whatever

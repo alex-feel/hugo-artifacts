@@ -1,0 +1,26 @@
+# Applied on top of hugo.toml with `hugo --config hugo.toml,canned.toml`, for
+# the canned build: the one build of this fixture whose shortcode calls are
+# answered by a seam rather than the network.
+#
+# canned/layouts/ shadows each time-bearing module's single network attempt
+# (its fetch-once.html) with a canned answer, and canned/content/ calls those
+# modules with and without their display parameter. A project mount outranks
+# every imported module, so the seam wins over the module's own partial, while
+# the module's fetch.html and everything above it still run for real.
+#
+# Defining a mount for a component removes that component's default mount, so
+# the fixture's own layouts/ directory is mounted again beside the seam. The
+# live build mounts neither directory and still fetches.
+[module]
+
+  [[module.mounts]]
+    source = 'canned/content'
+    target = 'content'
+
+  [[module.mounts]]
+    source = 'layouts'
+    target = 'layouts'
+
+  [[module.mounts]]
+    source = 'canned/layouts'
+    target = 'layouts'

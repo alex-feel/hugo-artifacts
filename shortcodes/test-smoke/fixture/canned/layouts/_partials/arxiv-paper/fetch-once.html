@@ -1,0 +1,52 @@
+{{/*
+  TEST SEAM, mounted only by the canned build (fixture/canned.toml). It shadows
+  the module's single network attempt -- the one partial that calls
+  resources.GetRemote -- and answers from the Atom feed below instead, so the
+  module's real fetch.html, its retry loop and parse-atom.html run exactly as
+  they would against arXiv while nothing leaves the machine.
+
+  It returns fetch-once.html's own success contract: ok, value (the decoded
+  feed), raw, statusCode, headers, errorClass, errorMessage and
+  waitHintSeconds. The feed is decoded the way the real partial decodes
+  arXiv's answer, with an explicit "xml" format. A URL nothing is canned for
+  fails the build with errorf naming it, so a request the module starts
+  sending cannot pass unanswered.
+
+  The entry's updated date is the fixed 2023-01-27T10:00:00Z that the home
+  layout's time probes also use, and it differs from the published (v1) date,
+  because the module renders a revision label only for a revised paper.
+*/}}
+
+{{- $answers := dict
+  "https://export.arxiv.org/api/query?id_list=2301.00001&max_results=1" `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <id>http://arxiv.org/abs/2301.00001v2</id>
+    <updated>2023-01-27T10:00:00Z</updated>
+    <published>2023-01-02T09:00:00Z</published>
+    <title>A Canned Paper</title>
+    <summary>An abstract the canned build answers with.</summary>
+    <author>
+      <name>A. Canned</name>
+    </author>
+    <arxiv:primary_category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+</feed>`
+-}}
+
+{{- $raw := index $answers .url -}}
+{{- if not $raw -}}
+  {{- errorf "[smoke canned seam] arxiv-paper requested %q, which the canned build holds no answer for" .url -}}
+{{- end -}}
+
+{{- return (dict
+  "ok" true
+  "value" (transform.Unmarshal (dict "format" "xml") $raw)
+  "raw" $raw
+  "statusCode" 200
+  "headers" (dict)
+  "errorClass" ""
+  "errorMessage" ""
+  "waitHintSeconds" 0
+) -}}

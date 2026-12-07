@@ -48,7 +48,7 @@
 {{- $title := .Get "title" | default "" -}}
 {{- $description := .Get "description" | default "" -}}
 {{- $emoji := .Get "emoji" | default "" -}}
-{{- $updated := .Get "updated" | default "relative" -}}
+{{- $updated := .Get "updated" | default "date" -}}
 
 {{/* Validate that at least one locator was supplied. */}}
 {{- if and (not $id) (not $url) -}}

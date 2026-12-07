@@ -145,7 +145,7 @@ Stars, organization memberships, years on GitHub and owned language shares are c
 | `relative` | `as of today` | Accurate while the site rebuilds at least daily |
 | `none` | The label is not rendered; `data-window="current"` stays | -- |
 
-The default is `date` rather than the `relative` default of the sibling modules' time labels: the date is the build day, so a site that rebuilds rarely would otherwise publish an "as of today" that ages with every day the page is served, while a date is a fact. The relative phrase counts calendar days between UTC dates, never hours, and the `datetime` attribute lets the consuming site's own script re-render the label on every page load from the machine-readable value -- the module ships no JavaScript. The localized prefix sits outside `<time>`, so such a script replacing the element's text keeps it.
+`date` is the default because the date is the build day, so a site that rebuilds rarely would otherwise publish an "as of today" that ages with every day the page is served, while a date is a fact. The relative phrase counts calendar days between UTC dates, never hours, and the `datetime` attribute lets the consuming site's own script re-render the label on every page load from the machine-readable value -- the module ships no JavaScript. The localized prefix sits outside `<time>`, so such a script replacing the element's text keeps it.
 
 CSS hooks: the label carries `github-profile__as-of` and the `<time>` element `github-profile__time`.
 

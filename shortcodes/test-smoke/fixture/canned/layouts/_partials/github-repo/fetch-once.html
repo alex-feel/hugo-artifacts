@@ -1,0 +1,62 @@
+{{/*
+  TEST SEAM, mounted only by the canned build (fixture/canned.toml). It shadows
+  the module's single network attempt -- the one partial that calls
+  resources.GetRemote -- and answers from the records below instead, so the
+  module's real fetch.html, its retry loop and its normalization run exactly as
+  they would against GitHub while nothing leaves the machine.
+
+  It returns fetch-once.html's own success contract: ok, value (the decoded
+  JSON object), statusCode, headers, errorClass, errorMessage and
+  waitHintSeconds. A URL nothing is canned for fails the build with errorf
+  naming it, so a request the module starts sending cannot pass unanswered.
+
+  Two records answer: the repository itself, which every fetching variant
+  requests, and its weekly commit participation, which the hero variant
+  requests on top for its sparkline. pushed_at is the fixed
+  2023-01-27T10:00:00Z that the home layout's time probes also use, which
+  makes every label these records produce a build-time constant the spec can
+  compare against.
+*/}}
+
+{{- $answers := dict
+  "https://api.github.com/repos/canned-owner/canned-repo" (dict
+    "name" "canned-repo"
+    "description" "A repository record the canned build answers with."
+    "stargazers_count" 5
+    "forks_count" 2
+    "subscribers_count" 1
+    "language" "Go"
+    "license" (dict "spdx_id" "MIT")
+    "topics" (slice)
+    "pushed_at" "2023-01-27T10:00:00Z"
+  )
+  "https://api.github.com/repos/canned-owner/canned-repo/stats/participation" (dict
+    "all" (slice
+      0 1 0 2 3 1 0 4 2 1 0 0 3
+      5 2 1 0 2 4 1 3 0 0 1 2 6
+      3 1 0 2 1 4 2 0 1 3 2 5 1
+      0 2 1 3 0 4 2 1 0 2 3 1 2
+    )
+    "owner" (slice
+      0 1 0 1 2 1 0 3 2 1 0 0 2
+      4 2 1 0 1 3 1 2 0 0 1 2 5
+      2 1 0 2 1 3 2 0 1 2 2 4 1
+      0 2 1 2 0 3 2 1 0 2 2 1 2
+    )
+  )
+-}}
+
+{{- $value := index $answers .url -}}
+{{- if not $value -}}
+  {{- errorf "[smoke canned seam] github-repo requested %q, which the canned build holds no answer for" .url -}}
+{{- end -}}
+
+{{- return (dict
+  "ok" true
+  "value" $value
+  "statusCode" 200
+  "headers" (dict)
+  "errorClass" ""
+  "errorMessage" ""
+  "waitHintSeconds" 0
+) -}}

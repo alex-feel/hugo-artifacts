@@ -17,18 +17,18 @@
                  Defaults to the site param params.arxiv_paper.enrich, else off.
   - class (string, optional): Additional CSS class(es) appended to the root.
   - revised (string, optional): Display mode for the hero variant's revision time label.
-                 One of: relative, date, none. Default: "relative". "relative" renders a
-                 calendar-day-granularity phrase ("today", "yesterday", "5 days ago") that
-                 stays accurate while the site rebuilds at least daily; "date" renders the
+                 One of: relative, date, none. Default: "date". "date" renders the
                  localized absolute date, which never goes stale at any rebuild cadence;
-                 "none" omits the element entirely.
+                 "relative" renders a calendar-day-granularity phrase ("today", "yesterday",
+                 "5 days ago") that stays accurate only while the site rebuilds at least
+                 daily; "none" omits the element entirely.
 
   Usage:
     arxiv-paper id="2512.24601"
     arxiv-paper id="2512.24601" variant="hero"
     arxiv-paper url="https://arxiv.org/abs/1706.03762" variant="stats" enrich="all"
     arxiv-paper id="hep-th/9901001" variant="cite"
-    arxiv-paper id="2512.24601" variant="hero" revised="date"
+    arxiv-paper id="2512.24601" variant="hero" revised="relative"
 */}}
 
 {{- $id := .Get "id" | default "" -}}
@@ -38,7 +38,7 @@
 {{- $abstract := .Get "abstract" | default "" -}}
 {{- $enrich := .Get "enrich" | default "" -}}
 {{- $class := .Get "class" | default "" -}}
-{{- $revised := .Get "revised" | default "relative" -}}
+{{- $revised := .Get "revised" | default "date" -}}
 
 {{/* Validate that at least one locator was supplied. */}}
 {{- if and (not $id) (not $url) -}}

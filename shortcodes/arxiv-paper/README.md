@@ -116,7 +116,7 @@ A `<div>` rendering a formal reference -- authors, year, title, `arXiv:ID [subje
 | `abstract` | string | no | API | Abstract override (defaults to the summary) |
 | `enrich` | string | no | site param | Enricher selection (see [Enrichment](#enrichment)) |
 | `class` | string | no | -- | Additional CSS class(es) appended to the root element |
-| `revised` | string | no | `relative` | Display mode for the hero variant's revised label: `relative`, `date`, `none` (see [The revised label](#the-revised-label)) |
+| `revised` | string | no | `date` | Display mode for the hero variant's revised label: `date`, `relative`, `none` (see [The revised label](#the-revised-label)) |
 
 \* Provide either `id` or `url`. When both are given, `id` wins.
 
@@ -258,11 +258,11 @@ The hero variant shows when the retrieved paper version was submitted, whenever 
 
 | Mode | Output | Staleness |
 | --- | --- | --- |
-| `relative` (default) | `Revised today`, `Revised yesterday`, `Revised 5 days ago`, `Revised 2 months ago` | Accurate while the site rebuilds at least daily; drifts by the age of the build under rarer rebuilds |
-| `date` | `Revised Aug 27, 2026` -- the localized absolute date via Hugo's `:date_medium` token | Never stale, at any rebuild cadence |
+| `date` (default) | `Revised Aug 27, 2026` -- the localized absolute date via Hugo's `:date_medium` token | Never stale, at any rebuild cadence |
+| `relative` | `Revised today`, `Revised yesterday`, `Revised 5 days ago`, `Revised 2 months ago` | Accurate while the site rebuilds at least daily; drifts by the age of the build under rarer rebuilds |
 | `none` | The element is not rendered at all | -- |
 
-The relative phrase counts calendar days between the revision's UTC date and the build's UTC date, never hours: a static site renders once and is then served as-is for at least a day, so the finest unit that stays truthful between daily rebuilds is the day, and a phrase like "2 hours ago" would be wrong within hours of the build. A site that rebuilds at least once a day therefore always shows an accurate relative label. A site that rebuilds less often has two honest options: `revised="date"` (an absolute date is a fact and cannot age) or `revised="none"`. The `datetime` attribute enables a third, site-owned option: the consuming site's own script can re-render the label on every page load from the machine-readable value -- the module itself ships no JavaScript. The submission year beside it is an absolute fact and needs no mode: a year cannot go stale.
+`date` is the default: an absolute date is a fact and cannot age, however long a page stays served between builds. Choose `revised="relative"` only if your site rebuilds at least once a day. The phrase counts calendar days between the revision's UTC date and the build's UTC date, never hours: a static site renders once and is then served as-is for at least a day, so the finest unit that stays truthful between daily rebuilds is the day, and a phrase like "2 hours ago" would be wrong within hours of the build. Under rarer rebuilds the phrase drifts by the age of the build. The `datetime` attribute also lets your site's own script re-render the label on every page load from the machine-readable value; the module itself ships no JavaScript. The submission year beside it is an absolute fact and needs no mode: a year cannot go stale.
 
 CSS hooks: the meta item carries `arxiv-paper__meta-item--revised` and the `<time>` element carries `arxiv-paper__time`, so a site can also restyle or hide the label visually without touching the parameter.
 

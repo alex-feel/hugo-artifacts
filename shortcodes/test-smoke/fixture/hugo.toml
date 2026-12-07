@@ -2,7 +2,8 @@
 #
 # It imports the five shortcode modules that ship no suite of their own and
 # invokes each one once, so that something in this repository renders their
-# templates and asserts what comes out.
+# templates and asserts what comes out. canned.toml layers the canned build
+# over this file: its own content, answered by a seam instead of the network.
 #
 # EVERY ONE of these modules fetches remote data at build time and is required
 # by this repository's conventions to degrade gracefully rather than fail. That

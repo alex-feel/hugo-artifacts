@@ -92,7 +92,7 @@ The largest variant. A gradient banner carrying the big emoji and faux app-windo
 | `description` | string | no | API | Description override (defaults to the Space's `short_description`) |
 | `emoji` | string | no | API | Tile emoji override (defaults to the Space's card emoji) |
 | `class` | string | no | -- | Additional CSS class(es) appended to the root element |
-| `updated` | string | no | `relative` | Display mode for the hero variant's last-modified label: `relative`, `date`, `none` (see [The last-modified label](#the-last-modified-label)) |
+| `updated` | string | no | `date` | Display mode for the hero variant's last-modified label: `date`, `relative`, `none` (see [The last-modified label](#the-last-modified-label)) |
 
 \* Provide either `id` or `url`. When both are given, `id` wins.
 
@@ -182,11 +182,11 @@ The hero variant shows when the Space was last modified. The visible label alway
 
 | Mode | Output | Staleness |
 | --- | --- | --- |
-| `relative` (default) | `today`, `yesterday`, `5 days ago`, `2 months ago` | Accurate while the site rebuilds at least daily; drifts by the age of the build under rarer rebuilds |
-| `date` | `Aug 27, 2026` -- the localized absolute date via Hugo's `:date_medium` token | Never stale, at any rebuild cadence |
+| `date` (default) | `Aug 27, 2026` -- the localized absolute date via Hugo's `:date_medium` token | Never stale, at any rebuild cadence |
+| `relative` | `today`, `yesterday`, `5 days ago`, `2 months ago` | Accurate while the site rebuilds at least daily; drifts by the age of the build under rarer rebuilds |
 | `none` | The element is not rendered at all | -- |
 
-The relative phrase counts calendar days between the modification's UTC date and the build's UTC date, never hours: a static site renders once and is then served as-is for at least a day, so the finest unit that stays truthful between daily rebuilds is the day, and a phrase like "2 hours ago" would be wrong within hours of the build. A site that rebuilds at least once a day therefore always shows an accurate relative label. A site that rebuilds less often has two honest options: `updated="date"` (an absolute date is a fact and cannot age) or `updated="none"`. The `datetime` attribute enables a third, site-owned option: the consuming site's own script can re-render the label on every page load from the machine-readable value -- the module itself ships no JavaScript.
+`date` is the default: an absolute date is a fact and cannot age, however long a page stays served between builds. Choose `updated="relative"` only if your site rebuilds at least once a day. The phrase counts calendar days between the modification's UTC date and the build's UTC date, never hours: a static site renders once and is then served as-is for at least a day, so the finest unit that stays truthful between daily rebuilds is the day, and a phrase like "2 hours ago" would be wrong within hours of the build. Under rarer rebuilds the phrase drifts by the age of the build. The `datetime` attribute also lets your site's own script re-render the label on every page load from the machine-readable value; the module itself ships no JavaScript.
 
 CSS hooks: the meta item carries `hf-space__meta-item--updated` and the `<time>` element carries `hf-space__time`, so a site can also restyle or hide the label visually without touching the parameter.
 
