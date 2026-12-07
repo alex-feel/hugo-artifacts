@@ -144,6 +144,7 @@ export const FAILURE_PAGES = [
   'pr-commits-refused',
   'languages-refused',
   'snapshot-refused',
+  'snapshot-limited',
   'pr-page-refused',
   'mixed-history',
   'mixed-withheld',

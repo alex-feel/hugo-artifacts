@@ -119,6 +119,13 @@ const FAILURE_WARNINGS = [
     `[github-profile] GitHub GraphQL rejected the profile query for user "fixture-dev" (errorClass=primary-rate-limit, message="API rate limit already exceeded for user ID 1."). Rendering the identity chip.`,
     'snapshot-refused.md',
   ),
+  // HTTP 403 with no rate-limit budget left: an early-break class, so one
+  // attempt, and the reset three days ahead puts the wait hint at the
+  // classifier's one-day ceiling.
+  warning(
+    '[github-profile] Failed to fetch the profile of user "fixture-dev" after 1 attempt(s) (errorClass=primary-rate-limit, statusCode=403, message="HTTP 403 (primary rate limit reached)"). Hint: wait 86400 seconds and rebuild.',
+    'snapshot-limited.md',
+  ),
   warning(
     `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${REFUSED}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
     'pr-page-refused.md',

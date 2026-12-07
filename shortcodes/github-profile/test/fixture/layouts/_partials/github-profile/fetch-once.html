@@ -68,6 +68,16 @@
     the host-down breaker stays closed, and the class "server", which is not
     an early-break class, so the real retry loop makes all of its attempts
     and then warns exactly as it would against GitHub.
+  - github_profile_fixture_limit: every attempt of that request answers HTTP
+    403 carrying the rate-limit headers GitHub documents for a limit it
+    enforces with that status -- X-Ratelimit-Remaining 0 and an
+    X-Ratelimit-Reset three days after the build day began, under the
+    spelling Hugo hands response headers over in -- classified by the
+    module's own classify-error.html. The reset lies more than a day ahead
+    on any build, so the wait hint the classifier derives from it is its
+    one-day ceiling and the warning that prints it reads the same every
+    time; "primary-rate-limit" is an early-break class, so the real retry
+    loop stops after the first attempt.
   - github_profile_fixture_withhold: that request answers HTTP 200 with its
     first aliased block null and one NOT_FOUND error naming it, the shape
     GitHub returns for an entry it will not resolve inside an answered
@@ -367,6 +377,19 @@
     "value" nil
     "statusCode" 502
     "headers" (dict)
+    "errorClass" $cls.errorClass
+    "errorMessage" $cls.errorMessage
+    "waitHintSeconds" $cls.waitHintSeconds
+  -}}
+{{- else if eq (printf "%v" (page.Params.github_profile_fixture_limit | default "")) $request -}}
+  {{- $limitReset := ((time.AsTime (printf "%sT00:00:00Z" $buildDay)).AddDate 0 0 3).Unix -}}
+  {{- $headers := dict "X-Ratelimit-Remaining" (slice "0") "X-Ratelimit-Reset" (slice (string $limitReset)) -}}
+  {{- $cls := partial "github-profile/classify-error.html" (dict "statusCode" 403 "headers" $headers "body" "") -}}
+  {{- $result = dict
+    "ok" false
+    "value" nil
+    "statusCode" 403
+    "headers" $headers
     "errorClass" $cls.errorClass
     "errorMessage" $cls.errorMessage
     "waitHintSeconds" $cls.waitHintSeconds

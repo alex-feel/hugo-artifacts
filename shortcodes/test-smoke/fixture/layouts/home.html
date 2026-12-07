@@ -94,4 +94,24 @@
   <div id="variant-probe-hf-none">{{ partial "hf-space/hero.html" (dict "apiOk" true "extraClass" "" "id" "probe/space" "url" "https://huggingface.co/spaces/probe/space" "owner" "probe" "name" "space" "title" "Probe" "emoji" "" "description" "" "sdk" "gradio" "sdkLabel" "Gradio" "sdkVersion" "" "hardware" "" "hardwareLabel" "" "likesCount" 5 "likesFormatted" "5" "updatedISO" $fixed "updatedMode" "none" "tags" (slice) "colorFrom" "" "colorTo" "" "colorFromHex" "" "colorToHex" "") }}</div>
   <div id="variant-probe-ax-date">{{ partial "arxiv-paper/hero.html" (dict "apiOk" true "extraClass" "" "id" "0000.00000" "version" 2 "absURL" "https://arxiv.org/abs/0000.00000" "pdfURL" "https://arxiv.org/pdf/0000.00000" "title" "Probe paper" "abstract" "" "tldr" "" "authors" (slice "A. Probe") "authorCount" 1 "categories" (slice) "published" "2020-01-01T00:00:00Z" "updated" $fixed "publishedYear" "2020" "revisedMode" "date" "venue" "" "hasCitations" false "citationCount" 0 "metricsAsOf" "" "hasUpvotes" false "upvotes" 0 "codeRepo" "" "hasCodeStars" false "codeStars" 0 "aiKeywords" (slice) "primaryCategory" "" "primaryCategoryLabel" "" "primaryArchive" "" "primaryGroup" "") }}</div>
   <div id="variant-probe-ax-none">{{ partial "arxiv-paper/hero.html" (dict "apiOk" true "extraClass" "" "id" "0000.00000" "version" 2 "absURL" "https://arxiv.org/abs/0000.00000" "pdfURL" "https://arxiv.org/pdf/0000.00000" "title" "Probe paper" "abstract" "" "tldr" "" "authors" (slice "A. Probe") "authorCount" 1 "categories" (slice) "published" "2020-01-01T00:00:00Z" "updated" $fixed "publishedYear" "2020" "revisedMode" "none" "venue" "" "hasCitations" false "citationCount" 0 "metricsAsOf" "" "hasUpvotes" false "upvotes" 0 "codeRepo" "" "hasCodeStars" false "codeStars" 0 "aiKeywords" (slice) "primaryCategory" "" "primaryCategoryLabel" "" "primaryArchive" "" "primaryGroup" "") }}</div>
+  {{/* Rate-limit probes: github-repo's classifier fed failed responses whose
+       headers are keyed the way Hugo hands them to a template -- Go's
+       canonical spelling (X-Ratelimit-Remaining, X-Ratelimit-Reset), whatever
+       casing GitHub sent -- which no live fetch can produce on demand. Each
+       header has a subject of its own: Remaining 0 is what makes an HTTP 403
+       the rate limit rather than an authorization failure, and the reset is
+       what replaces the 60-second default wait of an HTTP 429. The reset sits
+       three days after the build's own clock, so the wait derived from it is
+       the classifier's one-day ceiling on every build. */}}
+  {{ $reset := string ($u.AddDate 0 0 3).Unix }}
+  {{ $limited := partial "github-repo/classify-error.html" (dict "statusCode" 403 "headers" (dict "X-Ratelimit-Remaining" (slice "0") "X-Ratelimit-Reset" (slice $reset)) "body" "") }}
+  {{ $secondary := partial "github-repo/classify-error.html" (dict "statusCode" 429 "headers" (dict "X-Ratelimit-Reset" (slice $reset)) "body" "") }}
+  {{ $denied := partial "github-repo/classify-error.html" (dict "statusCode" 403 "headers" (dict) "body" "") }}
+  <div id="rate-limit-probe"
+       data-gr-limited-class="{{ $limited.errorClass }}"
+       data-gr-limited-wait="{{ $limited.waitHintSeconds }}"
+       data-gr-secondary-class="{{ $secondary.errorClass }}"
+       data-gr-secondary-wait="{{ $secondary.waitHintSeconds }}"
+       data-gr-denied-class="{{ $denied.errorClass }}"
+       data-gr-denied-wait="{{ $denied.waitHintSeconds }}"></div>
 {{ end }}

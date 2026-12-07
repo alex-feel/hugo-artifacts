@@ -135,7 +135,7 @@ Hugo caches remote resources to disk (`caches.getresource`), so repeated builds 
 
 ## Resilience and Retries
 
-Each API call is wrapped in an outer retry loop with header-aware error classification. The retry layer sits in front of the graceful-degradation behavior described in the next section: when retries exhaust, the widget degrades exactly as it did before this layer existed.
+Each API call is wrapped in an outer retry loop with header-aware error classification: the classifier reads GitHub's rate-limit headers (`X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After`) to tell a rate limit from an authorization failure and to derive how long to wait. Hugo hands response headers to a template keyed by Go's canonical spelling of each name, whatever casing GitHub sent, so the classifier looks them up as `X-Ratelimit-Remaining`, `X-Ratelimit-Reset` and `Retry-After`. The retry layer sits in front of the graceful-degradation behavior described in the next section: when retries exhaust, the widget degrades as that section describes.
 
 ### Retry parameters
 

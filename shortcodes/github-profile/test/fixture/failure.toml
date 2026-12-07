@@ -1,10 +1,11 @@
 # Applied on top of hugo.toml with `hugo --config hugo.toml,failure.toml`, for
 # the build whose pages each make one request fail. The seam answers a request a
 # page names in github_profile_fixture_fail with HTTP 502, one it names in
-# github_profile_fixture_refuse with GitHub's spent-rate-limit refusal, and a
-# login nothing is canned for with GitHub's not-found envelope, so the module's
-# real fetch partials retry where a retry can help, give up and warn exactly as
-# they would against GitHub.
+# github_profile_fixture_limit with HTTP 403 and no rate-limit budget left, one
+# it names in github_profile_fixture_refuse with GitHub's spent-rate-limit
+# refusal, and a login nothing is canned for with GitHub's not-found envelope,
+# so the module's real fetch partials retry where a retry can help, give up and
+# warn exactly as they would against GitHub.
 #
 # Those pages live in their own content directory because their warnings are
 # the point: the four other builds must stay silent, and a spec asserts this

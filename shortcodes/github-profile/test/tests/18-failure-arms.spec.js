@@ -3,8 +3,9 @@
 // omitted number.
 //
 // Each page of the failure build makes one request fail (HTTP 502 on every
-// attempt, or an HTTP 200 answer with no data that refuses the whole request,
-// as GitHub answers once the GraphQL rate limit is spent), withholds one entry
+// attempt, HTTP 403 with no rate-limit budget left, or an HTTP 200 answer with
+// no data that refuses the whole request, as GitHub answers once the GraphQL
+// rate limit is spent), withholds one entry
 // inside an answered request, or asks for a login GitHub does not know, or has
 // its snapshot's by-repository lists withheld. After the first work request (a pull-request page, a commit page
 // or a history page) fails, the card sends no further
@@ -344,6 +345,21 @@ test('[failure] a refused profile request degrades to the chip and names the rat
   assert.ok(widget.classes.includes('github-profile--degraded'));
   assert.equal(attrValue(widget.openTag, 'data-state'), 'primary-rate-limit');
   assert.ok(element(widget.inner, 'github-profile__degraded-chip'));
+});
+
+// Hugo hands response headers to a template keyed by Go's canonical spelling
+// (X-Ratelimit-Remaining), not GitHub's (X-RateLimit-Remaining), so this page
+// is where a lookup under the wrong spelling shows: the answer would read as
+// an authorization failure with no wait to name.
+test('[failure] an HTTP 403 with no budget left reads as the rate limit and names the wait', () => {
+  const widget = element(at('snapshot-limited'), 'github-profile');
+  assert.ok(widget.classes.includes('github-profile--degraded'));
+  assert.equal(attrValue(widget.openTag, 'data-state'), 'primary-rate-limit');
+  assert.ok(element(widget.inner, 'github-profile__degraded-chip'));
+  const [line, ...rest] = warningsOf('snapshot-limited');
+  assert.equal(rest.length, 0, 'one warning');
+  assert.match(line, /\(errorClass=primary-rate-limit, statusCode=403, /);
+  assert.match(line, /Hint: wait 86400 seconds and rebuild\./);
 });
 
 // The external footprint holds a repository GitHub lists only for the person's
