@@ -1,18 +1,27 @@
 {{/*
   The person's external footprint over the period: the repositories they
-  contributed to (a commit, an issue, a pull request or a review), the
+  created work in (a commit, an issue, a pull request or a review), the
   organizations owning them, and the contributed list.
 
   The repositories come from the period's four by-repository lists, each
   counted once however many lists (and, under history "all", years) carry it;
-  the person's own repositories are not external. The lists hold at most 100
-  repositories each per period or year, the API's ceiling. Stars are the
-  repository's current count, a current fact rather than a number over the
-  period.
+  the person's own repositories are not external. The issue, pull-request and
+  review lists count what the person opened or submitted in the period. The
+  commit list is GitHub's count of commits that landed in the period, which
+  includes the person's commits of a pull request opened before it, so a
+  repository from that list counts only when the person's own commits there
+  in the period (github-profile/derive-commits.html) are above zero, the
+  rule the rollup's rows follow; the list still carries the repository's
+  details. When the commit count is not complete -- no work request was sent,
+  or one failed, or GitHub withheld an entry -- every repository of the
+  commit list counts. The lists hold at most 100 repositories each per
+  period or year, the API's ceiling. Stars are the repository's current
+  count, a current fact rather than a number over the period.
 
   Context expectations:
   - .lists (dict)        The period's by-repository lists
                          (github-profile/derive-period.html).
+  - .commits (dict)      The return value of github-profile/derive-commits.html.
   - .login (string)      The person's own login.
   - .contributedLimit (int) How many repositories the list keeps, top-N by
                          stars; 0 keeps every one.
@@ -27,6 +36,7 @@
 */}}
 
 {{- $login := .login -}}
+{{- $commits := .commits -}}
 {{- $seen := dict -}}
 {{- $orgs := slice -}}
 {{- $contributed := slice -}}
@@ -40,7 +50,8 @@
         {{- $ownerLogin = printf "%v" (or (index . "login") "") -}}
         {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
       {{- end -}}
-      {{- if and $name (ne $ownerLogin $login) (not (isset $seen $name)) -}}
+      {{- $created := or (ne $key "commit") (not $commits.available) (gt (index $commits.perRepo $name | default 0) 0) -}}
+      {{- if and $name $created (ne $ownerLogin $login) (not (isset $seen $name)) -}}
         {{- $seen = merge $seen (dict $name true) -}}
         {{- if and (eq $ownerType "Organization") $ownerLogin (not (in $orgs $ownerLogin)) -}}
           {{- $orgs = $orgs | append $ownerLogin -}}

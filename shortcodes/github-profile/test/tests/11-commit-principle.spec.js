@@ -24,6 +24,7 @@ import {
   BUILDS,
   RU_PAGE,
   WIDE_PAGE,
+  LANDED_PAGE,
   attrValue,
   cannedProfile,
   element,
@@ -104,6 +105,18 @@ test('the fixture carries every case the rule decides', () => {
     prNodes().some((n) => !n.pullRequest.merged) && prNodes().some((n) => n.pullRequest.merged),
     'pull requests in more than one state',
   );
+  // fixture-landed's commit list names a repository whose only commit in the
+  // period is tied to one of the person's own pull requests.
+  const landed = R.snapshot['fixture-landed'].data.byRepo.contributionsCollection;
+  assert.deepEqual(
+    landed.commitContributionsByRepository.map((e) => e.repository.nameWithOwner),
+    ['landed-org/active', 'relic-org/relic'],
+  );
+  const relic = R.history.window['relic-org/relic'][''].defaultBranchRef.target.history.nodes;
+  assert.deepEqual(
+    relic.map((n) => n.associatedPullRequests.nodes.map((p) => p.author.login)),
+    [['fixture-landed']],
+  );
 });
 
 for (const build of BUILDS) {
@@ -156,6 +169,24 @@ for (const build of BUILDS) {
     // Never a rollup row stat.
     const list = element(page(build.dir), 'github-profile__org-rollup');
     assert.ok(!list.outer.includes('prs-merged'));
+  });
+
+  test(`[${build.name}] a repository the person created nothing in during the period counts nowhere`, () => {
+    // fixture-landed's commit list names landed-org/active (one direct push)
+    // and relic-org/relic, whose one landed commit belongs to a pull request
+    // opened before the period. The headline, the rollup and the contributed
+    // list agree on landed-org/active alone.
+    const html = page(build.dir, LANDED_PAGE);
+    assert.equal(metric(html, 'commits'), 1);
+    assert.equal(metric(html, 'external-repos'), 1);
+    assert.equal(metric(html, 'external-orgs'), 1);
+    assert.deepEqual(rows(html), [['landed-org', 1, 0, 0, 0, 1]]);
+    const contributed = element(html, 'github-profile__contributed');
+    assert.equal(attrValue(contributed.openTag, 'data-total'), '1');
+    assert.ok(contributed.inner.includes('landed-org/active'));
+    const card = element(html, 'github-profile').outer;
+    assert.ok(card.includes('landed-org'), 'the card names landed-org');
+    assert.ok(!card.includes('relic-org'), 'relic-org appears nowhere on the card');
   });
 
   test(`[${build.name}] a history that needs two requests is counted whole`, () => {

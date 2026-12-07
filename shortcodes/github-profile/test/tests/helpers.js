@@ -97,6 +97,9 @@ export const RU_HISTORY_ALL_PAGE = 'ru/history-all/index.html';
 export const RU_PAGE = 'ru/window/index.html';
 export const NO_WORK_PAGE = 'no-work/index.html';
 export const WIDE_PAGE = 'wide/index.html';
+// A profile whose commit list names a repository it created nothing in during
+// the period.
+export const LANDED_PAGE = 'landed-only/index.html';
 
 // The page publishing the requests, the window and the as-of probe, in both
 // languages.
