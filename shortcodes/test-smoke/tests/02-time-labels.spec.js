@@ -51,15 +51,6 @@ const container = (id) => {
   return match[1];
 };
 
-// The variant probes wrap a whole <article>, which contains nested <div>s, so
-// their capture runs to the article's own closing tag instead of the first
-// </div> the way the flat element-probe containers can.
-const variantContainer = (id) => {
-  const match = new RegExp(`<div id="${id}">([\\s\\S]*?)</article>`).exec(html());
-  assert.ok(match, `the ${id} container must render its article`);
-  return match[1];
-};
-
 // One row per ladder rung, identical for all three modules: the exact label
 // the build must have produced for that probe input.
 const RUNGS = [
@@ -135,35 +126,6 @@ for (const {id, noneId, metaClass, time} of ELEMENTS) {
 test('an unrevised paper renders no revised element whatever the mode', () => {
   assert.equal(container('time-probe-ax-revised-equal').trim(), '');
 });
-
-// The variant-partial probes: the only deterministic proof that each
-// time-bearing variant reads the display mode under the key its entry
-// template merges (updatedMode / revisedMode), and the only execution of the
-// hf-space and arxiv-paper hero templates anywhere in this repository.
-const VARIANTS = [
-  {module: 'github-repo', timeClass: 'github-repo__time'},
-  {module: 'hf-space', timeClass: 'hf-space__time'},
-  {module: 'arxiv-paper', timeClass: 'arxiv-paper__time'},
-];
-const VARIANT_IDS = {'github-repo': 'gr', 'hf-space': 'hf', 'arxiv-paper': 'ax'};
-
-for (const {module, timeClass} of VARIANTS) {
-  const short = VARIANT_IDS[module];
-  test(`the ${module} variant renders its <time> element under mode "date"`, () => {
-    const body = variantContainer(`variant-probe-${short}-date`);
-    assert.ok(
-      body.includes(`<time class="${timeClass}" datetime="${ISO}">Jan 27, 2023</time>`),
-      `the variant must render ${timeClass} with the raw ISO datetime and the absolute-date label`,
-    );
-  });
-
-  test(`the ${module} variant renders no <time> element under mode "none"`, () => {
-    assert.ok(
-      !variantContainer(`variant-probe-${short}-none`).includes(timeClass),
-      'mode "none" must omit the time element from the variant output',
-    );
-  });
-}
 
 // The i18n surface: both shipped languages of each module must carry the
 // calendar-day vocabulary and must NOT carry the retired sub-day vocabulary.

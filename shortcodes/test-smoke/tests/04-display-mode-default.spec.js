@@ -138,9 +138,11 @@ for (const {module, param, root, timeClass, metaItem, probe} of MODULES) {
 
 test('the canned build answered every request through the seam and warned nothing', () => {
   const lines = readFileSync(cannedLog, 'utf8').split(/\r?\n/);
+  // Hugo prints its page-count table only after a build that rendered, while
+  // "Total in" closes a failed build's log too.
   assert.ok(
-    lines.some((line) => /Total in \d+ ms/.test(line)),
-    'the log must be a complete Hugo build log',
+    lines.some((line) => /^\s*Pages\s+│\s+[1-9]\d*\s*$/.test(line)),
+    'the log must be the log of a build that rendered pages',
   );
   assert.deepEqual(
     lines.filter((line) => /(^|\s)WARN\s/.test(line)),
