@@ -82,7 +82,10 @@
 {{/* Request response headers we care about. responseHeaders (v0.143.0+) is
      honored on both success and error paths -- on success it lets callers
      see the remaining rate-limit budget proactively; on error it feeds the
-     classifier. Keys MUST match the canonical GitHub casing. */}}
+     classifier. Hugo matches these names case-insensitively, so their casing
+     here decides nothing, and hands the headers over keyed by Go's canonical
+     spelling of each name (X-Ratelimit-Remaining, X-Ratelimit-Reset,
+     Retry-After), which is the spelling a lookup must use. */}}
 {{- $opts := dict
   "method" $method
   "headers" $headers
