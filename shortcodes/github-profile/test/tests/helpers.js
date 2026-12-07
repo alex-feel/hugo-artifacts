@@ -67,6 +67,16 @@ export function cannedProfile() {
   return {raw, user};
 }
 
+// A base64-encoded attribute a fixture page publishes, decoded to text, or
+// null when the page does not carry it. The plain build writes a "+" of the
+// encoding as "&#43;" inside the attribute while the minified build writes it
+// bare, and whether the encoding holds a "+" depends on the value encoded,
+// the build day's dates included, so the value is entity-decoded first.
+export function base64Attr(html, name) {
+  const match = new RegExp(`(?:^|\\s)${name}="?([^"\\s>]+)"?`).exec(html);
+  return match ? Buffer.from(decodeEntities(match[1]), 'base64').toString('utf8') : null;
+}
+
 // The build day a published page states: the last day of its first window
 // statement, which is the build day whatever period the card covers.
 export function statedBuildDay(html) {

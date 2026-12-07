@@ -1,4 +1,3 @@
-/* global Buffer */
 // The GraphQL requests the module builds, and the window they carry, asserted
 // from a build that actually produced them.
 //
@@ -10,16 +9,15 @@
 // for fixed inputs, and this spec reads them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILDS, QUERY_PAGE, cannedProfile, page} from './helpers.js';
+import {BUILDS, QUERY_PAGE, base64Attr, cannedProfile, page} from './helpers.js';
 
-// The published attribute, decoded. Base64 because the value is JSON: nothing
-// between the partial's return and this string can have escaped, minified or
-// re-quoted it.
+// The published attribute, decoded. Base64 because the value is JSON: the
+// minifier cannot reflow or re-quote it, and the one escape the plain build
+// applies to it, "&#43;" for a "+", base64Attr undoes.
 function published(dir, name) {
-  const html = page(dir, QUERY_PAGE);
-  const match = new RegExp(`${name}="?([A-Za-z0-9+/=]+)"?`).exec(html);
-  assert.ok(match, `the query-shape page must publish ${name}`);
-  return Buffer.from(match[1], 'base64').toString('utf8');
+  const text = base64Attr(page(dir, QUERY_PAGE), name);
+  assert.ok(text !== null, `the query-shape page must publish ${name}`);
+  return text;
 }
 
 const body = (dir, name) => JSON.parse(published(dir, name));

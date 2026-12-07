@@ -1,4 +1,3 @@
-/* global Buffer */
 // A unit word agrees with the number as the card prints it.
 //
 // The strip, the rollup and the Markdown sentence print a count above 999 in
@@ -18,8 +17,8 @@ import {
   QUERY_PAGE,
   RU_QUERY_PAGE,
   attrValue,
+  base64Attr,
   citations,
-  decodeEntities,
   element,
   elementsByClass,
   extractedText,
@@ -30,10 +29,9 @@ import {
 const PROLIFIC_PAGE = 'ru/prolific/index.html';
 
 function probe(dir, rel) {
-  const match = /data-compact-probe="?([^"\s>]+)"?/.exec(page(dir, rel));
-  assert.ok(match, `${rel} publishes the compact-count probe`);
-  // The plain build escapes a "+" in an attribute as &#43;.
-  const json = Buffer.from(decodeEntities(match[1]), 'base64').toString('utf8');
+  // The Russian probe's encoding holds a "+", which the plain build escapes.
+  const json = base64Attr(page(dir, rel), 'data-compact-probe');
+  assert.ok(json !== null, `${rel} publishes the compact-count probe`);
   return Object.fromEntries(JSON.parse(json).map((p) => [p.count, `${p.value} ${p.unit}`]));
 }
 

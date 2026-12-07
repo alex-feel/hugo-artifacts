@@ -1,4 +1,3 @@
-/* global Buffer */
 // The as-of label's relative phrases, pinned through the query-shape page's
 // probe.
 //
@@ -15,12 +14,12 @@
 // day older.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILDS, QUERY_PAGE, RU_QUERY_PAGE, page} from './helpers.js';
+import {BUILDS, QUERY_PAGE, RU_QUERY_PAGE, base64Attr, page} from './helpers.js';
 
 function probe(dir, rel) {
-  const match = /data-as-of-probe="?([A-Za-z0-9+/=]+)"?/.exec(page(dir, rel));
-  assert.ok(match, `${rel} publishes the as-of probe`);
-  return JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'));
+  const text = base64Attr(page(dir, rel), 'data-as-of-probe');
+  assert.ok(text !== null, `${rel} publishes the as-of probe`);
+  return JSON.parse(text);
 }
 
 const EXPECTED = {

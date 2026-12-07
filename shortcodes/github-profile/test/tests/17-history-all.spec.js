@@ -1,4 +1,3 @@
-/* global Buffer */
 // history="all": every number covers every contribution year.
 //
 // The yearly blocks are summed for the totals, the commit count walks the
@@ -23,6 +22,7 @@ import {
   QUERY_PAGE,
   RU_HISTORY_ALL_PAGE,
   attrValue,
+  base64Attr,
   citations,
   element,
   elementsByClass,
@@ -33,9 +33,9 @@ import {
 } from './helpers.js';
 
 function buildWindow(dir) {
-  const match = /data-build-window="?([A-Za-z0-9+/=]+)"?/.exec(page(dir, QUERY_PAGE));
-  assert.ok(match, 'the query-shape page publishes the build window');
-  return JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'));
+  const text = base64Attr(page(dir, QUERY_PAGE), 'data-build-window');
+  assert.ok(text !== null, 'the query-shape page publishes the build window');
+  return JSON.parse(text);
 }
 
 // January 1 of the earliest contribution year the seam answers on a build

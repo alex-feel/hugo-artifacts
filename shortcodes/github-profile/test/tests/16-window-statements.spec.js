@@ -1,4 +1,3 @@
-/* global Buffer */
 // Every section says which period its numbers cover, in text and in data
 // attributes, and every current fact says as of when.
 //
@@ -26,6 +25,7 @@ import {
   RU_PAGE,
   RU_QUERY_PAGE,
   attrValue,
+  base64Attr,
   element,
   elementsByClass,
   extractedText,
@@ -43,17 +43,15 @@ const UNIT_WORDS = [
 // The window the module derived from the build day, published by the
 // query-shape page of the same build.
 function buildWindow(dir) {
-  const html = page(dir, QUERY_PAGE);
-  const match = /data-build-window="?([A-Za-z0-9+/=]+)"?/.exec(html);
-  assert.ok(match, 'the query-shape page publishes the build window');
-  return JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'));
+  const text = base64Attr(page(dir, QUERY_PAGE), 'data-build-window');
+  assert.ok(text !== null, 'the query-shape page publishes the build window');
+  return JSON.parse(text);
 }
 
 function probe(dir, rel) {
-  const html = page(dir, rel);
-  const match = /data-as-of-probe="?([A-Za-z0-9+/=]+)"?/.exec(html);
-  assert.ok(match, `${rel} publishes the as-of probe`);
-  return JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'));
+  const text = base64Attr(page(dir, rel), 'data-as-of-probe');
+  assert.ok(text !== null, `${rel} publishes the as-of probe`);
+  return JSON.parse(text);
 }
 
 // Each rendered section of a page, by token.
