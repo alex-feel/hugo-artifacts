@@ -44,6 +44,35 @@ const EXPECTED = {
   },
 };
 
+// The medium date of each language as Hugo's locale data prints it, with the
+// abbreviated month of that data: English "Dec 7, 2026", Russian
+// "7 дек. 2026\u202fг.", a narrow no-break space before the year's abbreviation.
+// One table entry per month, so the comparison below holds on any build day.
+const MONTHS = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  ru: [
+    'янв.',
+    'февр.',
+    'мар.',
+    'апр.',
+    'мая',
+    'июн.',
+    'июл.',
+    'авг.',
+    'сент.',
+    'окт.',
+    'нояб.',
+    'дек.',
+  ],
+};
+
+function mediumDate(lang, iso) {
+  const [year, month, day] = iso.split('-').map(Number);
+  return lang === 'en'
+    ? `${MONTHS.en[month - 1]} ${day}, ${year}`
+    : `${day} ${MONTHS.ru[month - 1]} ${year}\u202fг.`;
+}
+
 test('one offline build runs east of UTC, the others in UTC', () => {
   // Anti-vacuity for the ladder below: without a build whose zone moves a
   // bare date off its UTC day, a ladder that parses in the site's zone would
@@ -67,12 +96,10 @@ for (const build of BUILDS) {
     const en = probe(build.dir, QUERY_PAGE);
     const ru = probe(build.dir, RU_QUERY_PAGE);
     assert.equal(en.day, ru.day, 'one build day in both languages');
-    const [year, , day] = en.day.split('-');
-    assert.notEqual(en.dateLabel, ru.dateLabel);
-    for (const label of [en.dateLabel, ru.dateLabel]) {
-      assert.ok(label.includes(year), `${label} names the year`);
-      assert.ok(label.includes(String(Number(day))), `${label} names the day of the month`);
-    }
-    assert.match(en.dateLabel, /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+    // Exactly the build day: a label one day off differs here on every build
+    // day, where matching the day's digits anywhere in the label let one pass
+    // whenever the year carries them.
+    assert.equal(en.dateLabel, mediumDate('en', en.day));
+    assert.equal(ru.dateLabel, mediumDate('ru', ru.day));
   });
 }
