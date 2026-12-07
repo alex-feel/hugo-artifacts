@@ -23,7 +23,13 @@ defaultContentLanguage = 'en'
 # tags and categories list pages, and each would log a "found no layout file"
 # warning that the suite's clean-build assertion has to either whitelist or be
 # blinded by.
-disableKinds = ['taxonomy', 'term']
+#
+# The RSS feed is off too. Hugo's built-in feed template renders every page's
+# summary while the HOME page is the global page, so every widget would run a
+# second time under the wrong page -- and the fetch seam reads its failure
+# selector from the global page's front matter, so that second run of a
+# failure page's widget would be answered as if nothing were meant to fail.
+disableKinds = ['taxonomy', 'term', 'rss']
 
 # The locale is pinned because the module formats counts through
 # lang.FormatNumber, and the floor note's grouped number ("7,934") is one of the

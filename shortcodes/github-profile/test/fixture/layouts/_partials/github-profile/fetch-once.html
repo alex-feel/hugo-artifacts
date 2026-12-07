@@ -47,8 +47,10 @@
   the class "server", which is not an early-break class, so the real retry
   loop makes all of its attempts and then warns exactly as it would against
   GitHub. The seam reads the front matter through the global page, which is
-  the page whose shortcode is rendering as long as no fixture template
-  renders another page's content.
+  the page whose shortcode is rendering only while no template renders
+  another page's content. The fixture's layouts render none, and hugo.toml
+  disables the RSS feed, whose built-in template would render every page's
+  summary under the home page.
 
   The token is never sent anywhere. The module checks HUGO_GITHUB_TOKEN
   before any request, so the runners export a placeholder for every build.
