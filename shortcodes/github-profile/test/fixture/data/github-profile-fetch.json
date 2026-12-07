@@ -17,7 +17,8 @@
       "fixture-wide is the one profile whose history needs two requests: eleven repositories of wide-org with one direct push each, ten per request.",
       "fixture-restricted answers the snapshot with a null byRepo block and a FORBIDDEN error, the shape an organization's token policy produces: without the lists naming the repositories to walk, its default-branch commits cannot be found, so every commit number is omitted while its two pull requests (one merged) still render.",
       "No share lands on an exact half at the rounding step: Hugo's math.Round rounds a half away from zero while several other languages round it to even, so a value on x.x5 would encode one tie-break as an expected string.",
-      "Every value here is static. The only build-varying field the module derives from it is tenureYears, which grows with the wall clock because it is measured from createdAt to now."
+      "Every value here is static. The only build-varying field the module derives from it is tenureYears, which grows with the wall clock because it is measured from createdAt to now.",
+      "fixture-prolific is the profile whose counts pass 1000 (2233 commits, 1021 pull requests opened, 1101 issues, 2233 reviews), so a Russian card prints compact numbers (2.2k, 1k, 1.1k) whose raw last digits would select a different plural form than the number as printed. Its pull-request page is abbreviated like the others (a totalCount of 1021 with no nodes, so no pull request of its own carries commits), and its one history page gives nodes as the number 2233: the seam expands a number there into that many commits tied to no pull request, so the count needs no thousands of canned lines."
     ]
   },
   "responses": {
@@ -2481,6 +2482,192 @@
             "message": "Although you appear to have the correct authorization credentials, the `fixture-labs` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited."
           }
         ]
+      },
+      "fixture-prolific": {
+        "data": {
+          "core": {
+            "login": "fixture-prolific",
+            "id": "MDQ6VXNlcjk5OTg=",
+            "databaseId": 9998,
+            "name": "Fixture Prolific",
+            "bio": null,
+            "company": null,
+            "location": null,
+            "pronouns": null,
+            "websiteUrl": null,
+            "avatarUrl": "https://avatars.fixture.example/u/9998?v=4",
+            "url": "https://github.com/fixture-prolific",
+            "createdAt": "2020-06-01T00:00:00Z",
+            "isHireable": false,
+            "status": null,
+            "followers": {
+              "totalCount": 0
+            },
+            "following": {
+              "totalCount": 0
+            },
+            "socialAccounts": {
+              "nodes": []
+            },
+            "organizations": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "pinnedItems": {
+              "nodes": []
+            },
+            "repositories": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "contributionsCollection": {
+              "totalIssueContributions": 1101,
+              "totalPullRequestContributions": 1021,
+              "totalPullRequestReviewContributions": 2233,
+              "restrictedContributionsCount": 0,
+              "contributionYears": [2025],
+              "contributionCalendar": {
+                "totalContributions": 0,
+                "weeks": [
+                  {
+                    "contributionDays": [
+                      {
+                        "date": "2025-03-02",
+                        "weekday": 0,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-03",
+                        "weekday": 1,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-04",
+                        "weekday": 2,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-05",
+                        "weekday": 3,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-06",
+                        "weekday": 4,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-07",
+                        "weekday": 5,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-08",
+                        "weekday": 6,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "byRepo": {
+            "contributionsCollection": {
+              "commitContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "prolific-org/engine",
+                    "description": "The prolific profile's one repository.",
+                    "url": "https://github.com/prolific-org/engine",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "prolific-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/18?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 2233
+                  }
+                }
+              ],
+              "issueContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "prolific-org/engine",
+                    "description": "The prolific profile's one repository.",
+                    "url": "https://github.com/prolific-org/engine",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "prolific-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/18?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1101
+                  }
+                }
+              ],
+              "pullRequestContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "prolific-org/engine",
+                    "description": "The prolific profile's one repository.",
+                    "url": "https://github.com/prolific-org/engine",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "prolific-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/18?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1021
+                  }
+                }
+              ],
+              "pullRequestReviewContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "prolific-org/engine",
+                    "description": "The prolific profile's one repository.",
+                    "url": "https://github.com/prolific-org/engine",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "prolific-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/18?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 2233
+                  }
+                }
+              ]
+            }
+          }
+        }
       }
     },
     "yearTotals": {
@@ -4190,6 +4377,26 @@
             }
           }
         }
+      },
+      "fixture-prolific": {
+        "window": {
+          "": {
+            "data": {
+              "user": {
+                "contributionsCollection": {
+                  "pullRequestContributions": {
+                    "totalCount": 1021,
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "pr-end"
+                    },
+                    "nodes": []
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "pullRequestCommits": {
@@ -4726,6 +4933,22 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          }
+        },
+        "prolific-org/engine": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 2233,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": 2233
                 }
               }
             }

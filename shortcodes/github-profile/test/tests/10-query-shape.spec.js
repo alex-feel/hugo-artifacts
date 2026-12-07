@@ -440,7 +440,14 @@ test('the canned work answers mirror their requests', () => {
   }
   for (const [repo, pages] of Object.entries(r.history.window)) {
     for (const [key, answer] of Object.entries(pages)) {
-      for (const node of answer.defaultBranchRef.target.history.nodes) {
+      const {nodes} = answer.defaultBranchRef.target.history;
+      // A number stands for that many commits tied to no pull request, which
+      // the seam builds in the requested shape itself.
+      if (typeof nodes === 'number') {
+        assert.ok(Number.isInteger(nodes) && nodes > 0, `${repo} ${key}: a positive count`);
+        continue;
+      }
+      for (const node of nodes) {
         assert.deepEqual(Object.keys(node), ['associatedPullRequests'], `${repo} ${key}`);
       }
     }

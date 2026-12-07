@@ -47,30 +47,30 @@
   {{- if $d.commits.available }}
   <span class="github-profile__metric" data-metric="commits" data-raw="{{ $d.commits.value }}">
     {{- partial "github-profile/icon.html" (dict "name" "commit" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.commits.value }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_commits" $d.commits.value | default (cond (eq $d.commits.value 1) "commit" "commits") }}</span></span>
+    <span class="github-profile__metric-value">{{ $commits := partial "github-profile/compact-count.html" (dict "count" $d.commits.value "key" "github_profile_metric_commits" "one" "commit" "other" "commits") }}{{ $commits.value }}</span> <span class="github-profile__metric-label">{{ $commits.unit }}</span></span>
   {{- $first = false -}}
   {{- end -}}
   {{- if not $first }}<span class="github-profile__sep">{{ $sep }}</span>{{ end }}
   <span class="github-profile__metric" data-metric="prs" data-raw="{{ $d.totals.prs }}">
     {{- partial "github-profile/icon.html" (dict "name" "pull-request" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.totals.prs }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_prs" $d.totals.prs | default (cond (eq $d.totals.prs 1) "pull request opened" "pull requests opened") }}</span></span>
+    <span class="github-profile__metric-value">{{ $prs := partial "github-profile/compact-count.html" (dict "count" $d.totals.prs "key" "github_profile_metric_prs" "one" "pull request opened" "other" "pull requests opened") }}{{ $prs.value }}</span> <span class="github-profile__metric-label">{{ $prs.unit }}</span></span>
   {{- $first = false -}}
   {{- if and .mergedPrs $d.commits.mergedAvailable -}}
   <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="prs-merged" data-raw="{{ $d.commits.merged }}">
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.commits.merged }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_merged_prs" $d.commits.merged | default "merged" }}</span></span>
+    <span class="github-profile__metric-value">{{ $merged := partial "github-profile/compact-count.html" (dict "count" $d.commits.merged "key" "github_profile_metric_merged_prs" "one" "merged" "other" "merged") }}{{ $merged.value }}</span> <span class="github-profile__metric-label">{{ $merged.unit }}</span></span>
   {{- end -}}
   {{- if gt $d.externalRepos 0 -}}
   <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="external-repos" data-raw="{{ $d.externalRepos }}">
     {{- partial "github-profile/icon.html" (dict "name" "repo" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.externalRepos }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_external_repos" $d.externalRepos | default (cond (eq $d.externalRepos 1) "external repository" "external repositories") }}</span></span>
+    <span class="github-profile__metric-value">{{ $repos := partial "github-profile/compact-count.html" (dict "count" $d.externalRepos "key" "github_profile_metric_external_repos" "one" "external repository" "other" "external repositories") }}{{ $repos.value }}</span> <span class="github-profile__metric-label">{{ $repos.unit }}</span></span>
   {{- end -}}
   {{- if gt $d.externalOrgs 0 -}}
   <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="external-orgs" data-raw="{{ $d.externalOrgs }}">
     {{- partial "github-profile/icon.html" (dict "name" "org" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.externalOrgs }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_external_orgs" $d.externalOrgs | default (cond (eq $d.externalOrgs 1) "organization" "organizations") }}</span></span>
+    <span class="github-profile__metric-value">{{ $orgs := partial "github-profile/compact-count.html" (dict "count" $d.externalOrgs "key" "github_profile_metric_external_orgs" "one" "organization" "other" "organizations") }}{{ $orgs.value }}</span> <span class="github-profile__metric-label">{{ $orgs.unit }}</span></span>
   {{- end -}}
   <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="active-days" data-raw="{{ $d.activeDays }}">

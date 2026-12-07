@@ -250,7 +250,7 @@ Everything beyond raw API fields is computed at build time from data already fet
 
 All UI strings resolve through i18n keys shipped in the module's `i18n/` directory (English and Russian included). Every lookup falls back to the English string, so a site language without translations still renders correctly. Override any key in the consuming site's own `i18n/<lang>.toml`.
 
-Sentence-shaped plural-table keys receive a map with two entries: `count` selects the `one`/`few`/`many`/`other` form per the language's CLDR rules, and `formatted` carries the same number already grouped for the locale. **Interpolate `{{ .formatted }}`, never `{{ .count }}`**, in both the shipped tables and any site override. The bare unit-word tables are the exception: `github_profile_calendar_unit`, the seven `github_profile_metric_*` keys and the four `github_profile_org_stat_*` keys receive the raw count alone (it only selects the plural form), contain no interpolation, and render next to a number the template formats separately; the day-ladder tables (`github_profile_days_ago`, `_months_ago`, `_years_ago`) receive the raw count too and interpolate it as `{{ .Count }}`. Hugo's translation templates have no function map -- a table cannot call `lang.FormatNumber` itself (the lookup fails and silently falls back to the module default) -- so the module preformats the number and passes it in.
+Sentence-shaped plural-table keys receive a map with two entries: `count` selects the `one`/`few`/`many`/`other` form per the language's CLDR rules, and `formatted` carries the same number already grouped for the locale. **Interpolate `{{ .formatted }}`, never `{{ .count }}`**, in both the shipped tables and any site override. The bare unit-word tables are the exception: `github_profile_calendar_unit`, the seven `github_profile_metric_*` keys and the four `github_profile_org_stat_*` keys receive the count alone (it only selects the plural form), contain no interpolation, and render next to a number the template formats separately. That count is the number as the card prints it: beside a compact number such as `2.2k` the table receives `2200`, the value the reader sees, never the raw `2233`, because in a language whose plural rules read the last digits (Russian among them) the two select different forms; the day-ladder tables (`github_profile_days_ago`, `_months_ago`, `_years_ago`) receive the raw count too and interpolate it as `{{ .Count }}`. Hugo's translation templates have no function map -- a table cannot call `lang.FormatNumber` itself (the lookup fails and silently falls back to the module default) -- so the module preformats the number and passes it in.
 
 | Key | English value | Used for |
 | --- | --- | --- |
@@ -445,6 +445,7 @@ shortcodes/github-profile/
         section-socials.html        # Verified social accounts
         to-int.html                 # Guarded integer cast for remote-derived values
         compact-number.html         # Number formatting (1500 -> "1.5k")
+        compact-count.html          # A compact number with the unit word for the number it prints
         icon.html                   # Centralized SVG icon rendering
   test/                             # Validation suite: four builds of one offline fixture. See test/README.md.
 ```

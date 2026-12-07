@@ -79,25 +79,25 @@
       {{- if and .commitsAvailable (gt .commits 0) }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="commits">
-        {{- partial "github-profile/icon.html" (dict "name" "commit" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .commits }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_commits" .commits | default (cond (eq .commits 1) "commit" "commits") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "commit" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .commits "key" "github_profile_org_stat_commits" "one" "commit" "other" "commits") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
       {{- if gt .prs 0 }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="prs">
-        {{- partial "github-profile/icon.html" (dict "name" "pull-request" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .prs }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_prs" .prs | default (cond (eq .prs 1) "pull request opened" "pull requests opened") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "pull-request" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .prs "key" "github_profile_org_stat_prs" "one" "pull request opened" "other" "pull requests opened") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
       {{- if gt .issues 0 }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="issues">
-        {{- partial "github-profile/icon.html" (dict "name" "issue" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .issues }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_issues" .issues | default (cond (eq .issues 1) "issue opened" "issues opened") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "issue" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .issues "key" "github_profile_org_stat_issues" "one" "issue opened" "other" "issues opened") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
       {{- if gt .reviews 0 }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="reviews">
-        {{- partial "github-profile/icon.html" (dict "name" "review" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .reviews }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_reviews" .reviews | default (cond (eq .reviews 1) "review" "reviews") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "review" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .reviews "key" "github_profile_org_stat_reviews" "one" "review" "other" "reviews") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
     </li>

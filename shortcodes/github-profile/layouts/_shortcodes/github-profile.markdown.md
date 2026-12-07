@@ -83,17 +83,22 @@
     {{- end -}}
     {{- $parts := slice -}}
     {{- if $d.commits.available -}}
-      {{- $parts = $parts | append (printf "%s %s" (partial "github-profile/compact-number.html" $d.commits.value) (T "github_profile_metric_commits" $d.commits.value | default (cond (eq $d.commits.value 1) "commit" "commits"))) -}}
+      {{- $commits := partial "github-profile/compact-count.html" (dict "count" $d.commits.value "key" "github_profile_metric_commits" "one" "commit" "other" "commits") -}}
+      {{- $parts = $parts | append (printf "%s %s" $commits.value $commits.unit) -}}
     {{- end -}}
-    {{- $parts = $parts | append (printf "%s %s" (partial "github-profile/compact-number.html" $d.totals.prs) (T "github_profile_metric_prs" $d.totals.prs | default (cond (eq $d.totals.prs 1) "pull request opened" "pull requests opened"))) -}}
+    {{- $prs := partial "github-profile/compact-count.html" (dict "count" $d.totals.prs "key" "github_profile_metric_prs" "one" "pull request opened" "other" "pull requests opened") -}}
+    {{- $parts = $parts | append (printf "%s %s" $prs.value $prs.unit) -}}
     {{- if and $mergedPrs $d.commits.mergedAvailable -}}
-      {{- $parts = $parts | append (printf "%s %s" (partial "github-profile/compact-number.html" $d.commits.merged) (T "github_profile_metric_merged_prs" $d.commits.merged | default "merged")) -}}
+      {{- $merged := partial "github-profile/compact-count.html" (dict "count" $d.commits.merged "key" "github_profile_metric_merged_prs" "one" "merged" "other" "merged") -}}
+      {{- $parts = $parts | append (printf "%s %s" $merged.value $merged.unit) -}}
     {{- end -}}
     {{- if gt $d.externalRepos 0 -}}
-      {{- $parts = $parts | append (printf "%s %s" (partial "github-profile/compact-number.html" $d.externalRepos) (T "github_profile_metric_external_repos" $d.externalRepos | default (cond (eq $d.externalRepos 1) "external repository" "external repositories"))) -}}
+      {{- $repos := partial "github-profile/compact-count.html" (dict "count" $d.externalRepos "key" "github_profile_metric_external_repos" "one" "external repository" "other" "external repositories") -}}
+      {{- $parts = $parts | append (printf "%s %s" $repos.value $repos.unit) -}}
     {{- end -}}
     {{- if gt $d.externalOrgs 0 -}}
-      {{- $parts = $parts | append (printf "%s %s" (partial "github-profile/compact-number.html" $d.externalOrgs) (T "github_profile_metric_external_orgs" $d.externalOrgs | default (cond (eq $d.externalOrgs 1) "organization" "organizations"))) -}}
+      {{- $orgs := partial "github-profile/compact-count.html" (dict "count" $d.externalOrgs "key" "github_profile_metric_external_orgs" "one" "organization" "other" "organizations") -}}
+      {{- $parts = $parts | append (printf "%s %s" $orgs.value $orgs.unit) -}}
     {{- end -}}
     {{- $parts = $parts | append (printf "%d %s" $d.activeDays (T "github_profile_metric_active_days" $d.activeDays | default (cond (eq $d.activeDays 1) "active day" "active days"))) -}}
     {{- with $d.rankLevel -}}

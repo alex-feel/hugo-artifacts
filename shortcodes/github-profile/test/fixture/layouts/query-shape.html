@@ -79,6 +79,16 @@
     id="fixture-as-of"
     data-as-of-probe="{{ jsonify (dict "day" $buildDay "dateLabel" (partial "github-profile/time-label.html" (dict "iso" $buildDay "mode" "date")) "relative" $relative) | base64Encode }}"
   ></div>
+  {{/* The compact-count probe: the module's own helper, fed counts on both
+       sides of each compact tier and of each rounding step, in this page's
+       language, so the unit word's agreement with the printed number is
+       pinned beyond the counts the canned cards carry. */}}
+  {{- $compact := slice -}}
+  {{- range $n := slice 1 2 5 21 22 999 1000 1021 1049 1050 1101 2233 999950 1200000 -}}
+    {{- $c := partial "github-profile/compact-count.html" (dict "count" $n "key" "github_profile_metric_commits" "one" "commit" "other" "commits") -}}
+    {{- $compact = $compact | append (dict "count" $n "value" $c.value "unit" $c.unit) -}}
+  {{- end -}}
+  <div id="fixture-compact" data-compact-probe="{{ jsonify $compact | base64Encode }}"></div>
   <div
     id="fixture-query"
     data-snapshot-query="{{ partial "github-profile/build-query.html" (dict "kind" "snapshot" "login" $login "window" $window) | base64Encode }}"

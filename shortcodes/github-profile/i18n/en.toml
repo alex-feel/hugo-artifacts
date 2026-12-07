@@ -6,9 +6,11 @@
 # interpolate `{{ .formatted }}`, never `{{ .count }}` -- i18n templates have no function
 # map, so a translation cannot format a number itself and raw digits would print
 # ungrouped. Bare unit-word tables (calendar_unit, the metric_* keys, the org_stat_*
-# keys) instead receive the raw count alone for form selection and contain no
-# interpolation. The day-ladder tables (days_ago, months_ago, years_ago) receive the
-# raw count too and interpolate it as {{ .Count }}.
+# keys) instead receive the count alone for form selection and contain no
+# interpolation: the number as the card prints it, so beside a compact number such as
+# 2.2k they receive the value it reads as (2200), never the raw count. The day-ladder
+# tables (days_ago, months_ago, years_ago) receive the raw count and interpolate it
+# as {{ .Count }}.
 
 github_profile_attribution_suffix = "on GitHub"
 github_profile_hireable = "Open to opportunities"

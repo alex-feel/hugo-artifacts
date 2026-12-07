@@ -2,8 +2,10 @@
 # Sentence-shaped plural tables receive `count` (form selection) and `formatted` (the
 # locale-grouped number); interpolate `{{ .formatted }}`, never `{{ .count }}`. Bare
 # unit-word tables (calendar_unit, the metric_* keys, the org_stat_* keys) receive the
-# raw count alone and contain no interpolation. The day-ladder tables (days_ago,
-# months_ago, years_ago) receive the raw count too and interpolate it as {{ .Count }}.
+# count alone and contain no interpolation: the number as the card prints it, so beside
+# a compact number such as 2.2k they receive the value it reads as (2200), whose form
+# differs from the raw count's (2233). The day-ladder tables (days_ago, months_ago,
+# years_ago) receive the raw count and interpolate it as {{ .Count }}.
 
 github_profile_attribution_suffix = "на GitHub"
 github_profile_hireable = "Открыт к предложениям"

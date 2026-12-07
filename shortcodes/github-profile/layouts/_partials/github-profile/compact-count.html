@@ -1,0 +1,51 @@
+{{/*
+  A count as the card prints it: the compact number (github-profile/
+  compact-number.html) and the unit word whose plural form agrees with that
+  number.
+
+  The plural form follows the number as printed, never the raw count. A
+  compact number above 999 reads as the value it abbreviates -- 2233 prints
+  as 2.2k and reads as 2200 -- and in a language whose plural rules look at
+  the last digits the two select different forms: Russian takes its "few"
+  form for 2233 but its "many" form for 2.2k (2200). The value is recovered
+  from the printed string itself, so it can never disagree with what
+  compact-number printed.
+
+  Context expectations:
+  - .count (int)         The raw count.
+  - .key (string)        The i18n key of the unit word's plural table.
+  - .one, .other (string) The English unit words, used when the key has no
+                         translation in the page's language.
+
+  Returns (dict):
+  - .value (string)      The compact number, as compact-number.html formats it.
+  - .unit (string)       The localized unit word, its plural form selected by
+                         the value the compact number reads as.
+
+  Usage:
+    {{ $c := partial "github-profile/compact-count.html" (dict "count" 2233 "key" "github_profile_metric_commits" "one" "commit" "other" "commits") }}
+    {{ $c.value }} {{ $c.unit }}  ->  2.2k commits
+*/}}
+
+{{- $value := partial "github-profile/compact-number.html" .count -}}
+{{- $n := .count -}}
+{{- $scale := 0.0 -}}
+{{- $digits := $value -}}
+{{- if strings.HasSuffix $value "M" -}}
+  {{- $scale = 1000000.0 -}}
+  {{- $digits = strings.TrimSuffix "M" $value -}}
+{{- else if strings.HasSuffix $value "k" -}}
+  {{- $scale = 1000.0 -}}
+  {{- $digits = strings.TrimSuffix "k" $value -}}
+{{- end -}}
+{{- if gt $scale 0.0 -}}
+  {{- with try (float $digits) -}}
+    {{- if not .Err -}}
+      {{- $n = int (math.Round (math.Mul .Value $scale)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $unit := T .key $n | default (cond (eq $n 1) .one .other) -}}
+
+{{- return (dict "value" $value "unit" $unit) -}}

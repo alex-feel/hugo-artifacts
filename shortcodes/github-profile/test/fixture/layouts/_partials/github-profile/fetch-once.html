@@ -42,7 +42,9 @@
   - GitHubProfileCodeRepositories: data.c<i> from
     responses.codeRepositories["<owner>/<name>"].
   A string where an answer is expected names another scope of the same table,
-  whose answer applies.
+  whose answer applies. A history page whose nodes is a number N answers N
+  commits tied to no pull request, so a profile counting thousands of commits
+  needs no thousands of canned lines.
 
   Every date variable must be a whole-second UTC timestamp at a day's first
   or last second, and every cache key must name the build day: the seam picks
@@ -243,6 +245,23 @@
       {{- if and (reflect.IsMap $pages) (isset $pages $e.after) -}}
         {{- $answer = index $pages $e.after -}}
         {{- $found = true -}}
+        {{- $n := 0 -}}
+        {{- with index $answer "defaultBranchRef" -}}
+          {{- with index . "target" -}}
+            {{- with index . "history" -}}
+              {{- if not (reflect.IsSlice (index . "nodes")) -}}
+                {{- $n = int (index . "nodes") -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if gt $n 0 -}}
+          {{- $nodes := slice -}}
+          {{- range seq $n -}}
+            {{- $nodes = $nodes | append (dict "associatedPullRequests" (dict "totalCount" 0 "nodes" (slice))) -}}
+          {{- end -}}
+          {{- $answer = merge $answer (dict "defaultBranchRef" (dict "target" (dict "history" (dict "nodes" $nodes)))) -}}
+        {{- end -}}
       {{- end -}}
       {{- $data = merge $data (dict (printf "r%d" $i) $answer) -}}
       {{- if not $found -}}
