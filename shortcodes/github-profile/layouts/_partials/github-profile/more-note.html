@@ -1,8 +1,12 @@
 {{/*
   The visible remainder under a truncated list -- the single owner of that
-  contract for every list section, so a reader always learns that rows were
-  cut and how many, instead of a list that simply stops. Renders nothing
-  when nothing was cut.
+  contract for every list section, so a reader learns that rows were cut and
+  how many, instead of a list that simply stops. Renders nothing when nothing
+  was cut. A section whose true total is unknown does not call it at all,
+  because how many rows were cut is unknown too: the rollup after a failed or
+  withheld work request that leaves incomplete the commit count of an owner
+  known only through the person's commits, which drops that owner out of the
+  rows (orgRollupComplete false, github-profile/section-org-rollup.html).
 
   The note is real announced text (never aria-hidden): unlike a section
   title, it ADDS information the adjacent list does not carry, which is the

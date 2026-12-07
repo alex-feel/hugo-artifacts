@@ -2,13 +2,13 @@
 //
 // org-rollup-owners="organizations" exists for the consumer presenting the
 // rollup under an organizations-framed heading: the canned response rolls
-// up four external owners -- three organizations and one user account
+// up six external owners -- five organizations and one user account
 // (solo-maintainer) -- and the filter must remove the user row from the
 // GROUPING, not from the rendering, so the declared total, the cap, and
 // the remainder note never count what the list would not show. The page
-// under test pulls the cap below the kept count on purpose: a total of 3
-// with two rows and an "and 1 more" note proves the remainder is the cut
-// organization, not the filtered user.
+// under test pulls the cap below the kept count on purpose: a total of 5
+// with two rows and an "and 3 more" note proves the remainder is the cut
+// organizations, not the filtered user.
 //
 // The default stays "all", pinned against the limits-off page: the
 // user-owned row is still rendered and the list says data-owners="all",
@@ -42,7 +42,7 @@ for (const build of BUILDS) {
     );
     assert.equal(
       Number(attrValue(list.openTag, 'data-total')),
-      3,
+      5,
       'the declared total never counted the user row',
     );
     assert.deepEqual(
@@ -60,10 +60,10 @@ for (const build of BUILDS) {
     assert.equal(notes.length, 1, 'the cut organization is visible');
     assert.equal(
       Number(attrValue(notes[0].openTag, 'data-raw')),
-      1,
-      'and the remainder is that one organization, not the filtered user',
+      3,
+      'and the remainder is the three cut organizations, not the filtered user',
     );
-    assert.equal(textOf(notes[0].inner), 'and 1 more', 'as real localized text');
+    assert.equal(textOf(notes[0].inner), 'and 3 more', 'as real localized text');
   });
 
   test(`[${build.name}] the default keeps user-owned rows and says so`, () => {

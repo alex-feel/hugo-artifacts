@@ -1,19 +1,23 @@
 {{/*
   Publishes the REAL github-profile/build-query.html output so a spec can
-  assert the request the module would send.
+  assert the requests the module would send, and the window arithmetic those
+  requests carry.
 
-  Why this page exists. The fixture shadows fetch.html to make the suite
-  offline, and fetch.html is build-query.html's only caller -- so the query
-  text is the one part of this module that no build in this repository ever
-  produced. Nothing checked it, and this change put a load-bearing invariant
-  inside it: the language counts must come from a connection narrowed to
-  COMMIT and PULL_REQUEST, or an issue filed on a 22 MB project is charted as
-  22 MB of that project's language. A regression there would leave every
-  other assertion in this suite green, because they all read canned data that
-  a person maintains by hand.
+  Why this page exists. The fixture's offline seam answers the module's
+  requests by operation name and canned data, and never checks most of the
+  fields a query selects, so a query that stopped asking for the right thing
+  would still be answered with the right canned data, and every other
+  assertion in this suite would stay green. Publishing the bodies lets a spec
+  assert the requests themselves: which variables each declares (GitHub
+  rejects a declared variable the query never uses), which window each
+  carries, how the yearly blocks are chunked and bounded, and what each
+  selects.
 
-  Both kinds are rendered, so the years branch is executed too -- the same
-  argument applies to it, less sharply.
+  Every request kind is rendered, with fixed inputs, so the bodies do not
+  depend on the day the suite runs: the window of 2026-12-06, seven
+  contribution years (so the chunks of four are visible), a first and a later
+  page of each paged kind, and both histories where a kind differs between
+  them.
 
   The output is base64-encoded rather than printed. It is JSON containing
   quotes and newlines, and encoding it means no HTML escaping, no minifier
@@ -22,16 +26,84 @@
 */}}
 {{ define "main" }}
   {{- $login := "fixture-dev" -}}
-  {{/* The authorship repos deliberately include one entry that fails the
-       repository-name validation (a path traversal shape), so a spec can
-       assert both that it is dropped from the query and that the aliases
-       keep their positions in the caller's slice across the skip. */}}
-  {{- $authorshipRepos := slice "mega-org/monolith" "bad owner/quote\"break" "fixture-labs/toolkit" -}}
+  {{- $uid := "MDQ6VXNlcjQyNDI=" -}}
+  {{- $window := partial "github-profile/window.html" (dict "day" "2026-12-06" "history" "year") -}}
+  {{- $allWindow := partial "github-profile/window.html" (dict "day" "2026-12-06" "history" "all") -}}
+  {{/* A dict literal rather than merge, so the window dicts reach the page
+       exactly as window.html returns them. */}}
+  {{- $windows := dict
+    "year-2026-12-06" $window
+    "year-2028-02-28" (partial "github-profile/window.html" (dict "day" "2028-02-28" "history" "year"))
+    "year-2028-02-29" (partial "github-profile/window.html" (dict "day" "2028-02-29" "history" "year"))
+    "year-2029-02-28" (partial "github-profile/window.html" (dict "day" "2029-02-28" "history" "year"))
+    "year-2026-03-01" (partial "github-profile/window.html" (dict "day" "2026-03-01" "history" "year"))
+    "all-2026-12-06" $allWindow
+  -}}
+  {{/* Three build-time values, so a spec re-run against an old build
+       compares the build with itself and never with the spec's own clock:
+       the module's build day, this page's own reading of the clock, and the
+       window the module derives from that build day. */}}
+  {{- $buildDay := partial "github-profile/build-day.html" "" -}}
+  {{/* The yearly requests for seven contribution years, grouped by the
+       module's own partial. The years arrive as floats and out of order, as
+       contributionYears delivers them, plus one year after the build day's
+       year, which the grouping drops. */}}
+  {{- $yearTotals := slice -}}
+  {{- $yearLists := slice -}}
+  {{- range partial "github-profile/year-chunks.html" (dict "years" (slice 2026.0 2020.0 2021.0 2022.0 2023.0 2024.0 2025.0 2027.0) "window" $allWindow) -}}
+    {{- $yearTotals = $yearTotals | append (partial "github-profile/build-query.html" (dict "kind" "yearTotals" "login" $login "window" $allWindow "years" .items)) -}}
+    {{- $yearLists = $yearLists | append (partial "github-profile/build-query.html" (dict "kind" "yearLists" "login" $login "window" $allWindow "years" .items)) -}}
+  {{- end -}}
+  {{- $prEntries := slice (dict "owner" "fixture-labs" "name" "toolkit" "number" 102.0 "after" "c-102-1") (dict "owner" "mega-org" "name" "monolith" "number" 4242.0 "after" "c-4242-1") -}}
+  {{- $historyPage1 := slice (dict "owner" "fixture-labs" "name" "toolkit" "after" "") (dict "owner" "open-fixture" "name" "parser" "after" "") -}}
+  {{- $historyPage2 := slice (dict "owner" "fixture-labs" "name" "toolkit" "after" "h-toolkit-1") -}}
+  {{- $codeEntries := slice (dict "owner" "fixture-labs" "name" "toolkit") (dict "owner" "mega-org" "name" "monolith") -}}
+  <div
+    id="fixture-window"
+    data-windows="{{ jsonify $windows | base64Encode }}"
+    data-build-day="{{ $buildDay }}"
+    data-page-day="{{ now.UTC.Format "2006-01-02" }}"
+    data-build-window="{{ jsonify (partial "github-profile/window.html" (dict "day" $buildDay "history" "year")) | base64Encode }}"
+  ></div>
+  {{/* The as-of probe: the module's own label partials, fed the build day
+       and days derived from it (never a literal), so the relative ladder's
+       rungs the card itself never reaches are pinned whenever the suite runs,
+       in this page's language. "edge" is one second before the build day
+       begins, which a calendar-day difference reads as yesterday. "zone" is
+       the offset a date without one takes on this site, which names the
+       site's time zone the labels were computed under. */}}
+  {{- $day := time.AsTime $buildDay "UTC" -}}
+  {{- $relative := dict "edge" (partial "github-profile/relative-time.html" (dict "iso" (printf "%sT23:59:59Z" (($day.AddDate 0 0 -1).Format "2006-01-02")) "day" $buildDay)) -}}
+  {{- range $n := slice 0 1 5 40 400 800 -}}
+    {{- $relative = merge $relative (dict (string $n) (partial "github-profile/relative-time.html" (dict "iso" (($day.AddDate 0 0 (mul -1 $n)).Format "2006-01-02") "day" $buildDay))) -}}
+  {{- end -}}
+  <div
+    id="fixture-as-of"
+    data-as-of-probe="{{ jsonify (dict "day" $buildDay "zone" ((time.AsTime "2026-01-01").Format "-07:00") "dateLabel" (partial "github-profile/time-label.html" (dict "iso" $buildDay "mode" "date")) "relative" $relative) | base64Encode }}"
+  ></div>
+  {{/* The compact-count probe: the module's own helper, fed counts on both
+       sides of each compact tier and of each rounding step, in this page's
+       language, so the unit word's agreement with the printed number is
+       pinned beyond the counts the canned cards carry. */}}
+  {{- $compact := slice -}}
+  {{- range $n := slice 1 2 5 21 22 999 1000 1021 1049 1050 1101 2233 999950 1200000 -}}
+    {{- $c := partial "github-profile/compact-count.html" (dict "count" $n "key" "github_profile_metric_commits" "one" "commit" "other" "commits") -}}
+    {{- $compact = $compact | append (dict "count" $n "value" $c.value "unit" $c.unit) -}}
+  {{- end -}}
+  <div id="fixture-compact" data-compact-probe="{{ jsonify $compact | base64Encode }}"></div>
   <div
     id="fixture-query"
-    data-snapshot-query="{{ partial "github-profile/build-query.html" (dict "kind" "snapshot" "login" $login "years" (slice)) | base64Encode }}"
-    data-years-query="{{ partial "github-profile/build-query.html" (dict "kind" "years" "login" $login "years" (slice 2019 2020 2021)) | base64Encode }}"
-    data-authorship-query="{{ partial "github-profile/build-query.html" (dict "kind" "authorship" "uid" "MDQ6VXNlcjQyNDI=" "repos" $authorshipRepos) | base64Encode }}"
+    data-snapshot-query="{{ partial "github-profile/build-query.html" (dict "kind" "snapshot" "login" $login "window" $window) | base64Encode }}"
+    data-year-totals-queries="{{ jsonify $yearTotals | base64Encode }}"
+    data-year-lists-queries="{{ jsonify $yearLists | base64Encode }}"
+    data-pr-page1-query="{{ partial "github-profile/build-query.html" (dict "kind" "pullRequests" "login" $login "from" $window.from "to" $window.to "after" "") | base64Encode }}"
+    data-pr-page2-query="{{ partial "github-profile/build-query.html" (dict "kind" "pullRequests" "login" $login "from" $window.from "to" $window.to "after" "x") | base64Encode }}"
+    data-pr-2024-query="{{ partial "github-profile/build-query.html" (dict "kind" "pullRequests" "login" $login "from" "2024-01-01T00:00:00Z" "to" "2024-12-31T23:59:59Z" "after" "") | base64Encode }}"
+    data-pr-commits-query="{{ partial "github-profile/build-query.html" (dict "kind" "pullRequestCommits" "entries" $prEntries) | base64Encode }}"
+    data-history-year-query="{{ partial "github-profile/build-query.html" (dict "kind" "history" "uid" $uid "since" $window.from "until" $window.to "entries" $historyPage1) | base64Encode }}"
+    data-history-all-query="{{ partial "github-profile/build-query.html" (dict "kind" "history" "uid" $uid "since" "" "until" $window.to "entries" $historyPage2) | base64Encode }}"
+    data-code-year-query="{{ partial "github-profile/build-query.html" (dict "kind" "codeRepositories" "since" $window.from "until" $window.to "entries" $codeEntries) | base64Encode }}"
+    data-code-all-query="{{ partial "github-profile/build-query.html" (dict "kind" "codeRepositories" "since" "" "until" $window.to "entries" $codeEntries) | base64Encode }}"
     data-login="{{ $login }}"
   ></div>
 {{ end }}

@@ -11,37 +11,52 @@
     variant preset, rendered in the given order. Known tokens: identity,
     headline, calendar, org-rollup, languages, reviews, contributed, orgs,
     pinned, socials
-  - history (string, optional): Contribution window. "year" (rolling ~1-year
-    window, GitHub's own profile framing) or "all" (all-time totals summed
-    from per-year queries). Default: "year"
+  - history (string, optional): The period every number on the card covers.
+    "year" (the 12 months of UTC days ending on the build day) or "all"
+    (every contribution year, up to the build day). Each section states its
+    period. Default: "year"
   - language-scope (string, optional): Which repositories the language row
     measures. "owned" (the person's own non-fork repositories, where
     repository byte counts approximate what they wrote) or "worked-in"
-    (those plus repositories they have committed to or opened a pull request
-    in, each scaled by the person's share of its default-branch commits so
-    one large external repository cannot dominate the row). The section
+    (those plus the repositories they do not own and have own commits in,
+    in the period, each scaled by the ratio of those own commits to the
+    repository's default-branch commits by anyone over the period, at most
+    1, so one large external repository cannot dominate the row). The section
     relabels itself under "worked-in", so the claim always matches the set,
     and the list's data-language-attribution attribute says how bytes were
     attributed. Default: "owned"
-  - show-streak (bool, optional): Compute and expose current/longest
-    contribution streaks on the calendar. Default: false
+  - show-streak (bool, optional): Compute current/longest contribution
+    streaks and show them in the calendar section, on a line that states the
+    period they cover. Default: false
   - show-rank (bool, optional): Compute the transparent activity score
     (github-readme-stats formula, documented in the README). Default: false
-  - merged-prs (bool, optional): Fetch the lifetime merged-PR count via one
-    extra REST Search request. Default: false
+  - merged-prs (bool, optional): Add how many of the pull requests opened in
+    the period were merged, beside their count, in the headline and the
+    Markdown sentence. No extra request. Default: false
+  - as-of (string, optional): Display mode of the "as of <build date>" label
+    on current facts (stars, memberships, years on GitHub, owned language
+    shares). One of: relative (calendar-day phrase, accurate when the site
+    rebuilds daily), date (the localized build date, which never goes stale),
+    none (no label; the facts keep data-window="current"). The default is
+    date rather than relative, so a site that rebuilds rarely never shows a
+    stale phrase. Default: "date"
   - org-rollup-limit (int, optional): How many rollup rows render, top-N by
-    total. 0 renders every row. A truncated list says so: it carries its
-    pre-cap total in data-total and renders a visible localized remainder
-    note. Default: 10
+    the sum of the numbers each row shows. 0 renders every row. A truncated
+    list says so: it carries its pre-cap total in data-total and renders a
+    visible localized remainder note -- except after a failed or withheld
+    work request that leaves the commit count of an owner known only through
+    the person's commits incomplete, when that owner drops out of the rows,
+    the owner count is unknown and the list carries neither. Default: 10
   - org-rollup-owners (string, optional): Which owner types the rollup
     keeps. "all" (organizations and user accounts alike) or "organizations"
     (rows owned by individual user accounts are dropped before the cap, so
     data-total and the remainder note count only kept owners). The list
-    names its selection in data-owners either way. Default: "all"
+    names its selection in data-owners either way, and the warning of a
+    failed or withheld work request names the list's owner count only when
+    an owner the rollup keeps is known through the person's commits alone.
+    Default: "all"
   - contributed-limit (int, optional): How many contributed repositories
-    render, top-N by stars. 0 renders every fetched one; the remainder note
-    then reflects only what the API itself withheld past its 100-node
-    ceiling. Default: 12
+    render, top-N by stars. 0 renders every one. Default: 12
   - avatar (string, optional): Avatar handling: the identity avatar and the
     organization avatars in the rollup and membership lists. One of: fetch
     (build-time copy with placeholder fallback), hotlink, none.
@@ -59,6 +74,7 @@
     github-profile user="alex-feel" language-scope="worked-in"
     github-profile user="alex-feel" org-rollup-limit="0"
     github-profile user="alex-feel" org-rollup-owners="organizations"
+    github-profile user="alex-feel" merged-prs="true" as-of="relative"
 */}}
 
 {{- $user := .Get "user" -}}
@@ -69,6 +85,7 @@
 {{- $showStreak := eq (lower (printf "%v" (.Get "show-streak" | default false))) "true" -}}
 {{- $showRank := eq (lower (printf "%v" (.Get "show-rank" | default false))) "true" -}}
 {{- $mergedPrs := eq (lower (printf "%v" (.Get "merged-prs" | default false))) "true" -}}
+{{- $asOf := .Get "as-of" | default "date" -}}
 {{/* isset over .Params rather than `| default`, because 0 is a legitimate
      value meaning "every row" and an UNQUOTED numeric argument arrives as a
      Go int, whose 0 `default` collapses to the fallback silently (measured
@@ -116,6 +133,10 @@
 {{- $validLanguageScope := slice "owned" "worked-in" -}}
 {{- if not (in $validLanguageScope $languageScope) -}}
   {{- errorf "The %q shortcode received invalid language-scope %q. Must be one of: owned, worked-in. See %s" .Name $languageScope .Position -}}
+{{- end -}}
+{{- $validAsOf := slice "relative" "date" "none" -}}
+{{- if not (in $validAsOf $asOf) -}}
+  {{- errorf "The %q shortcode received invalid as-of %q. Must be one of: relative, date, none. See %s" .Name $asOf .Position -}}
 {{- end -}}
 {{- $validOrgRollupOwners := slice "all" "organizations" -}}
 {{- if not (in $validOrgRollupOwners $orgRollupOwners) -}}
@@ -178,12 +199,19 @@
   {{- end -}}
 {{- end -}}
 
-{{/* Fetch and derive. */}}
+{{/* Fetch and derive. The paged work requests (the pull requests opened,
+     their commits, the default-branch history) cost about a minute for an
+     active account, so they are sent only when a rendered section shows
+     something they feed: the headline, the rollup, the contributed list
+     (whose membership rests on the person's own commits in the period), or
+     the language row under language-scope="worked-in". */}}
+{{- $needsWork := or (in $sections "headline") (in $sections "org-rollup") (in $sections "contributed") (and (in $sections "languages") (eq $languageScope "worked-in")) -}}
 {{- $raw := partial "github-profile/fetch.html" (dict
   "user" $user
   "history" $history
-  "mergedPrs" $mergedPrs
+  "needsWork" $needsWork
   "languageScope" $languageScope
+  "orgRollupOwners" $orgRollupOwners
   "position" .Position
 ) -}}
 {{- $data := partial "github-profile/derive.html" (dict
@@ -206,6 +234,8 @@
   "sections" $sections
   "avatar" $avatar
   "attribution" $attribution
+  "mergedPrs" $mergedPrs
+  "asOf" $asOf
   "extraClass" $class
   "position" .Position
 ) -}}

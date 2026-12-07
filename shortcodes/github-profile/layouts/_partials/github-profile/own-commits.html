@@ -1,0 +1,46 @@
+{{/*
+  The object ids of the commits in a pull request's commit list that the
+  person authored.
+
+  The primary author decides: commit.author.user.login, compared with the
+  login the snapshot returned, so both sides carry GitHub's own spelling. A
+  commit whose author email is linked to no account has a null user and
+  counts for nobody; co-authors are not consulted.
+
+  Ids leave this partial rather than a count, because one commit can reach
+  the person's work twice: two of their pull requests can contain it (a
+  branch opened from another pull request's branch carries its commits), and
+  it can land on the default branch through somebody else's pull request.
+  github-profile/commit-counts.html counts each id once per repository, and
+  github-profile/history-request.html skips a history commit by its id.
+  GitHub's schema makes a commit's object id non-null, so a node without one
+  is malformed and counts for nobody, as a node with no author does.
+
+  Context expectations:
+  - .nodes (slice)       The commit list's nodes.
+  - .apiLogin (string)   The login the snapshot returned.
+
+  Returns: a slice of the object ids of the commits the person authored, in
+  list order.
+*/}}
+
+{{- $oids := slice -}}
+{{- range .nodes | default (slice) -}}
+  {{- $login := "" -}}
+  {{- $oid := "" -}}
+  {{- if reflect.IsMap . -}}
+    {{- with index . "commit" -}}
+      {{- $oid = printf "%v" (or (index . "oid") "") -}}
+      {{- with index . "author" -}}
+        {{- with index . "user" -}}
+          {{- $login = printf "%v" (or (index . "login") "") -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $oid $login (eq $login $.apiLogin) -}}
+    {{- $oids = $oids | append $oid -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $oids -}}

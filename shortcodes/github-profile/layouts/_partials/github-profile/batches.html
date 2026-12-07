@@ -1,0 +1,27 @@
+{{/*
+  Splits a list into consecutive batches of at most .size items, in order:
+  the requests an aliased kind sends, one batch per request.
+
+  Context expectations:
+  - .items (slice)       The items, in order.
+  - .size (int)          The largest batch.
+
+  Returns: a slice of dicts, each with "items" holding one batch (a dict
+  rather than a bare slice, because `append` flattens a slice appended to an
+  empty slice); an empty slice when there are no items.
+*/}}
+
+{{- $batches := slice -}}
+{{- $batch := slice -}}
+{{- range .items -}}
+  {{- $batch = $batch | append . -}}
+  {{- if eq (len $batch) $.size -}}
+    {{- $batches = $batches | append (dict "items" $batch) -}}
+    {{- $batch = slice -}}
+  {{- end -}}
+{{- end -}}
+{{- if gt (len $batch) 0 -}}
+  {{- $batches = $batches | append (dict "items" $batch) -}}
+{{- end -}}
+
+{{- return $batches -}}

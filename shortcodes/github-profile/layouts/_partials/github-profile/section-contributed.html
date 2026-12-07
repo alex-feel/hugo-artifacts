@@ -1,17 +1,25 @@
 {{/*
-  Externally contributed repositories: repositories the person does NOT own,
-  ordered by stars -- the hardest-to-game collaboration evidence. Capped at
-  the most starred N (the contributed-limit parameter, 12 by default), with
-  the connection's own total in data-total and a visible remainder note when
-  the list renders fewer than that total names.
+  Externally contributed repositories: the repositories the person does NOT
+  own and contributed to in the card's period (a commit, an issue, a pull
+  request or a review), ordered by stars -- the hardest-to-game
+  collaboration evidence. Membership is a fact over the period, stated by the
+  window statement after the title; stars are a current fact, so each star
+  stat carries data-window="current" and the as-of label after its count.
+  Capped at the most starred N (the contributed-limit parameter, 12 by
+  default), with the period's distinct repositories in data-total and a
+  visible remainder note when the list renders fewer than that. When a
+  commit count the membership rests on is incomplete, the section is
+  omitted (github-profile/derive-repos.html).
 
   Context: the render.html context dict (.d carries the normalized data).
 */}}
 
 {{- $d := .d -}}
-{{- if gt (len $d.contributed) 0 -}}
+{{- $asOf := .asOf -}}
+{{- if and $d.footprintAvailable (gt (len $d.contributed) 0) -}}
 <section class="github-profile__section github-profile__section--contributed">
   {{- partial "github-profile/section-title.html" (dict "token" "contributed" "key" "github_profile_contributed_label" "fallback" "Contributes to") }}
+  {{ partial "github-profile/window-statement.html" (dict "scope" $d.historyEffective "from" $d.window.periodFromDay "to" $d.window.periodToDay "tag" "p" "class" "") }}
   <ul class="github-profile__contributed" aria-label="{{ T "github_profile_contributed_label" | default "Contributes to" }}" data-total="{{ $d.externalRepos }}">
     {{- range $d.contributed }}
     <li class="github-profile__repo"
@@ -23,9 +31,8 @@
         {{- end }}>
       <a class="github-profile__repo-name" href="{{ .url }}" target="_blank" rel="noopener noreferrer">{{ .nameWithOwner }}</a>
       {{- if gt .stars 0 }}
-      <span class="github-profile__repo-stat" data-metric="stars">
-        {{- partial "github-profile/icon.html" (dict "name" "star" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .stars -}}
-      </span>
+      <span class="github-profile__repo-stat" data-metric="stars" data-window="current">
+        {{- partial "github-profile/icon.html" (dict "name" "star" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .stars }}{{ with partial "github-profile/as-of.html" (dict "mode" $asOf "tag" "span") }} {{ . }}{{ end }}</span>
       {{- end }}
       {{- with .language }}
       <span class="github-profile__repo-lang">{{ . }}</span>

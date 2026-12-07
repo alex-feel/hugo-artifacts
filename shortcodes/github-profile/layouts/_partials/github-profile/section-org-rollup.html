@@ -1,11 +1,22 @@
 {{/*
-  Per-organization contribution rollup: commits, issues, pull requests, and
-  reviews grouped by repository owner (the person's own account excluded;
-  under org-rollup-owners="organizations" only organization-owned rows) --
-  a composite GitHub itself never presents. Scoped to the snapshot's
-  rolling-year window and the API's top-100-repositories-per-type ceiling.
-  The list names its owner-type selection in data-owners, so the claim
-  always matches the rows.
+  Per-organization contribution rollup: the person's own commits, the pull
+  requests and issues they opened, and the reviews they submitted, over the
+  card's period, grouped by repository owner (the person's own account
+  excluded; under org-rollup-owners="organizations" only organization-owned
+  rows) -- a composite GitHub itself never presents. The window statement
+  after the title says which period, and the unit words say what each number
+  counts. A row whose commit count is unavailable (a work request failed, or
+  GitHub withheld one of the owner's repositories) carries no commit stat,
+  no data-commits and no data-total, because a total without it would
+  silently drop commits; nothing stands in for it. When the unavailable count
+  belongs to an owner known only through the person's commits
+  (orgRollupComplete false), the list carries no data-total and no remainder
+  note either, because that owner drops out of the rows while its count is
+  unknown, so the owner count would be incomplete too; the rows still show
+  the numbers they have. An owner with pull requests, issues or reviews in
+  the period keeps its row without its commits, so the list keeps both.
+  The list names its owner-type selection in data-owners, so the claim always
+  matches the rows.
 
   Each stat carries a real unit word in the text layer
   (github-profile__org-roll-stat-unit) and the stats are separated by real
@@ -33,7 +44,8 @@
 {{- if gt (len $d.orgRollup) 0 -}}
 <section class="github-profile__section github-profile__section--org-rollup">
   {{- partial "github-profile/section-title.html" (dict "token" "org-rollup" "key" "github_profile_org_rollup_label" "fallback" "Contributions by organization") }}
-  <ul class="github-profile__org-rollup" aria-label="{{ T "github_profile_org_rollup_label" | default "Contributions by organization" }}" data-total="{{ $d.orgRollupTotal }}" data-owners="{{ $d.orgRollupOwners }}">
+  {{ partial "github-profile/window-statement.html" (dict "scope" $d.historyEffective "from" $d.window.periodFromDay "to" $d.window.periodToDay "tag" "p" "class" "") }}
+  <ul class="github-profile__org-rollup" aria-label="{{ T "github_profile_org_rollup_label" | default "Contributions by organization" }}" {{ if $d.orgRollupComplete }}data-total="{{ $d.orgRollupTotal }}" {{ end }}data-owners="{{ $d.orgRollupOwners }}">
     {{- range $d.orgRollup }}
     <li class="github-profile__org-roll"
         data-org="{{ .login }}"
@@ -41,11 +53,15 @@
         {{- with .avatarUrl }}
         data-avatar="{{ . }}"
         {{- end }}
+        {{- if .commitsAvailable }}
         data-commits="{{ .commits }}"
+        {{- end }}
         data-issues="{{ .issues }}"
         data-prs="{{ .prs }}"
         data-reviews="{{ .reviews }}"
-        data-total="{{ .total }}">
+        {{- if .commitsAvailable }}
+        data-total="{{ .total }}"
+        {{- end }}>
       {{- /* The owner's avatar leads the row under the same .avatar option
            the other avatar surfaces follow; "none" keeps the bare name,
            which is this row's baseline. */}}
@@ -67,33 +83,35 @@
         {{- end -}}
       </a>
       {{- $statFirst := true }}
-      {{- if gt .commits 0 }}
+      {{- if and .commitsAvailable (gt .commits 0) }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="commits">
-        {{- partial "github-profile/icon.html" (dict "name" "commit" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .commits }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_commits" .commits | default (cond (eq .commits 1) "commit" "commits") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "commit" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .commits "key" "github_profile_org_stat_commits" "one" "commit" "other" "commits") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
       {{- if gt .prs 0 }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="prs">
-        {{- partial "github-profile/icon.html" (dict "name" "pull-request" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .prs }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_prs" .prs | default (cond (eq .prs 1) "pull request" "pull requests") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "pull-request" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .prs "key" "github_profile_org_stat_prs" "one" "pull request opened" "other" "pull requests opened") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
       {{- if gt .issues 0 }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="issues">
-        {{- partial "github-profile/icon.html" (dict "name" "issue" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .issues }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_issues" .issues | default (cond (eq .issues 1) "issue" "issues") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "issue" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .issues "key" "github_profile_org_stat_issues" "one" "issue opened" "other" "issues opened") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
       {{- if gt .reviews 0 }}
       {{- if not $statFirst }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
       <span class="github-profile__org-roll-stat" data-metric="reviews">
-        {{- partial "github-profile/icon.html" (dict "name" "review" "class" "github-profile__icon") }} {{ partial "github-profile/compact-number.html" .reviews }} <span class="github-profile__org-roll-stat-unit">{{ T "github_profile_org_stat_reviews" .reviews | default (cond (eq .reviews 1) "review" "reviews") }}</span></span>
+        {{- partial "github-profile/icon.html" (dict "name" "review" "class" "github-profile__icon") }} {{ $stat := partial "github-profile/compact-count.html" (dict "count" .reviews "key" "github_profile_org_stat_reviews" "one" "review" "other" "reviews") }}{{ $stat.value }} <span class="github-profile__org-roll-stat-unit">{{ $stat.unit }}</span></span>
       {{- $statFirst = false }}
       {{- end }}
     </li>
     {{- end }}
   </ul>
+  {{- if $d.orgRollupComplete }}
   {{- partial "github-profile/more-note.html" (dict "token" "org-rollup" "remainder" (sub $d.orgRollupTotal (len $d.orgRollup))) }}
+  {{- end }}
 </section>
 {{- end }}

@@ -19,37 +19,40 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {BUILDS, headline, childNodes, extractedText} from './helpers.js';
 
-// Every value here is static in the fixture's canned data. The identity
-// section's tenure is the only wall-clock-dependent number the module renders,
-// and it is not part of this strip.
+// Every value here is static in the fixture's canned data. The window phrase
+// is the relative form, and the identity section's tenure is the only
+// wall-clock-dependent number the module renders, which is not part of this
+// strip.
 const GROUPS = [
-  '1.8k commits',
-  '1.3k merged pull requests',
-  // The external footprint counts every repository the person worked in,
-  // including the one they only filed an issue on. That is correct, and it is
-  // the counterpart to the language row excluding the same repository: the two
-  // sections answer different questions and are supposed to disagree here.
-  '20 external repositories',
+  '31 commits',
+  '9 pull requests opened',
+  '5 merged',
+  // The external footprint counts every repository the person worked in
+  // over the period, including the one they only filed an issue on. That is
+  // correct, and it is the counterpart to the language row excluding the same
+  // repository: the two sections answer different questions.
+  '8 external repositories',
   '5 organizations',
-  '55 active days in the last 90',
-  'A+ activity score',
+  '63 active days',
+  'B+ activity score',
 ];
 const NOTE = 'plus 7,934 private contributions';
-const EXPECTED = `${GROUPS.join(', ')} — ${NOTE}`;
+const WINDOW = 'last 12 months';
+const EXPECTED = `${WINDOW}: ${GROUPS.join(', ')} — ${NOTE}`;
 
 for (const build of BUILDS) {
   test(`[${build.name}] the strip reads as one correctly separated sentence`, () => {
     assert.equal(extractedText(headline(build.dir).inner), EXPECTED);
   });
 
-  test(`[${build.name}] the recency count, the note separator and the note are not glued`, () => {
+  test(`[${build.name}] the active days, the note separator and the note are not glued`, () => {
     // The reviewer's report, stated as the exact ordered run it broke on.
     // Spelled out rather than derived from EXPECTED so that relaxing the
     // equality above cannot silently relax this too.
     const text = extractedText(headline(build.dir).inner);
     assert.match(
       text,
-      /55 active days in the last 90, A\+ activity score — plus 7,934 private contributions/,
+      /63 active days, B\+ activity score — plus 7,934 private contributions/,
       `the strip read as ${JSON.stringify(text)}`,
     );
   });

@@ -1,0 +1,23 @@
+{{/*
+  INTERNAL. Computes the build day once and remembers it in hugo.Store, so
+  every later reader of the key gets the identical string. Call the public
+  github-profile/build-day.html instead: it wraps this partial in the
+  `partialCached` that makes the one-value-per-build guarantee hold, and its
+  header says why the pairing is needed.
+
+  The store holds a scalar string, never a map, so nothing here reads a map
+  back out of the store.
+
+  Context: none is read; the wrapper passes a constant.
+
+  Returns: the build day as a "YYYY-MM-DD" string, taken in UTC.
+*/}}
+
+{{- $key := "github-profile:build-day" -}}
+{{- $day := hugo.Store.Get $key -}}
+{{- if not $day -}}
+  {{- $day = now.UTC.Format "2006-01-02" -}}
+  {{- hugo.Store.Set $key $day -}}
+{{- end -}}
+
+{{- return $day -}}

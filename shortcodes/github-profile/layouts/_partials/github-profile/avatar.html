@@ -7,7 +7,7 @@
   because what "no avatar" renders is each caller's own baseline):
   - "fetch": copy the image at build time with resources.GetRemote, so the
     published output is self-contained. The fetch is a single try-wrapped
-    attempt rather than a run through fetch.html's retry loop -- an avatar is
+    attempt rather than a run through fetch-retry.html's loop -- an avatar is
     a CDN object, not an API endpoint, and the loop's classification,
     budgets and circuit breaker guard the API. Any failure (transport error,
     or an HTTP error page arriving as a nil resource) degrades to the

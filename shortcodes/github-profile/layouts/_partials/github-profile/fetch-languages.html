@@ -1,0 +1,87 @@
+{{/*
+  The language bytes and the period's commit count of every repository the
+  worked-in language row weighs: the repositories the person does not own and
+  has own commits in, in the period.
+
+  The row scales each repository's bytes by the ratio of the person's own
+  commits there in the period to the repository's default-branch commits by
+  anyone over the same period, so this request carries each repository's
+  languages and, as the denominator, its default-branch commit count by
+  anyone over the period (history(first: 1, since, until), or up to
+  the build day under history "all"). Ten repositories per request.
+
+  Any request that fails after its retries, that GitHub refuses as a whole
+  (an answer with no data object, as when the GraphQL rate limit is spent),
+  or that comes back with an entry GitHub withheld, leaves the row without a
+  complete weighting, so the row is omitted: the request warns once and no
+  further request is sent.
+
+  Context expectations:
+  - .members (slice)     "owner/name" strings, in order.
+  - .since, .until (string) The period's bounds; .since is "" under history "all".
+  - .login (string)      The login as the call named it (cache key, warnings).
+  - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
+  - .position (text.Position) The shortcode call position, for the warnings.
+
+  Returns (dict):
+  - .ok (bool)           Every request resolved every repository.
+  - .repos (map)         "owner/name" -> (dict "languages" <edges> and, when the
+                         default branch exists, "denominator" <int>).
+*/}}
+
+{{- $ctx := . -}}
+{{- $ok := true -}}
+{{- $repos := dict -}}
+{{- range $batch := partial "github-profile/batches.html" (dict "items" .members "size" 10) -}}
+  {{- if not $ok -}}
+    {{- break -}}
+  {{- end -}}
+  {{- $entries := slice -}}
+  {{- range $batch.items -}}
+    {{- $parts := split . "/" -}}
+    {{- $entries = $entries | append (dict "owner" (index $parts 0) "name" (index $parts 1)) -}}
+  {{- end -}}
+  {{- $res := partial "github-profile/graphql-request.html" (dict
+    "kind" "code-repositories"
+    "body" (partial "github-profile/build-query.html" (dict "kind" "codeRepositories" "since" $ctx.since "until" $ctx.until "entries" $entries))
+    "user" $ctx.login
+    "day" $ctx.day
+    "token" $ctx.token
+    "tokenFp" $ctx.tokenFp
+  ) -}}
+  {{- if $res.answered -}}
+    {{- $nulled := slice -}}
+    {{- range $i, $repo := $batch.items -}}
+      {{- $alias := index $res.data (printf "c%d" $i) -}}
+      {{- if reflect.IsMap $alias -}}
+        {{- $entry := dict "languages" (slice) -}}
+        {{- with index $alias "languages" -}}
+          {{- $entry = dict "languages" (index . "edges" | default (slice)) -}}
+        {{- end -}}
+        {{- with index $alias "defaultBranchRef" -}}
+          {{- with index . "target" -}}
+            {{- with index . "denominator" -}}
+              {{- $entry = merge $entry (dict "denominator" (partial "github-profile/to-int.html" (index . "totalCount"))) -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $repos = merge $repos (dict $repo $entry) -}}
+      {{- else -}}
+        {{- $nulled = $nulled | append $repo -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if gt (len $nulled) 0 -}}
+      {{- $ok = false -}}
+      {{- warnf "[github-profile] GitHub withheld %d of %d entries (%s) in the worked-in language request for user %q (message: %q). Omitting the worked-in language row. See %s" (len $nulled) (len $batch.items) (delimit $nulled ", ") $ctx.login ($res.message | default "no error detail") $ctx.position -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $ok = false -}}
+    {{- if $res.hostDown -}}
+      {{- warnf "[github-profile] Skipping the languages of %d repositories (%s) of user %q: api.github.com was marked unreachable earlier in this build. Omitting the worked-in language row. See %s" (len $batch.items) (delimit $batch.items ", ") $ctx.login $ctx.position -}}
+    {{- else -}}
+      {{- warnf "[github-profile] Failed to fetch the languages of %d repositories (%s) of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Omitting the worked-in language row. See %s" (len $batch.items) (delimit $batch.items ", ") $ctx.login $res.attempts $res.errorClass $res.statusCode $res.message $ctx.position -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "ok" $ok "repos" $repos) -}}

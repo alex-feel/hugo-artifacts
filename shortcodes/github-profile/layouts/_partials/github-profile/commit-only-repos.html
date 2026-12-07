@@ -1,0 +1,51 @@
+{{/*
+  The external repositories whose place in the person's footprint rests on
+  their commits alone: the repositories GitHub lists with the person's commits
+  in the period that appear in none of the issue, pull-request and review
+  lists of the period, and that the person does not own.
+
+  An issue, pull-request or review entry is the person's own created work in
+  the period by itself, so a repository on one of those lists belongs to the
+  footprint whatever the commit counts say. A repository on the commit list
+  alone belongs to it only when the person's own commits there in the period
+  are above zero, because GitHub lists a repository for any of the person's
+  commits that landed in the period, a commit of a pull request opened before
+  it included. github-profile/derive-repos.html decides the footprint from
+  these repositories, and the work-request warnings name the footprint from
+  the same set (github-profile/work-omission.html).
+
+  Context expectations:
+  - .lists (dict)        The period's by-repository lists, keyed commit,
+                         issue, pr and review (github-profile/derive-period.html).
+  - .login (string)      The person's own login.
+
+  Returns: a slice of "owner/name" strings, each once, in commit-list order.
+*/}}
+
+{{- $login := .login -}}
+{{- $others := slice -}}
+{{- range $key := slice "issue" "pr" "review" -}}
+  {{- range index $.lists $key | default (slice) -}}
+    {{- with index . "repository" -}}
+      {{- with index . "nameWithOwner" -}}
+        {{- $others = $others | append (printf "%v" .) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $commitOnly := slice -}}
+{{- range index .lists "commit" | default (slice) -}}
+  {{- with index . "repository" -}}
+    {{- $name := printf "%v" (or (index . "nameWithOwner") "") -}}
+    {{- $ownerLogin := "" -}}
+    {{- with index . "owner" -}}
+      {{- $ownerLogin = printf "%v" (or (index . "login") "") -}}
+    {{- end -}}
+    {{- if and $name (ne $ownerLogin $login) (not (in $others $name)) (not (in $commitOnly $name)) -}}
+      {{- $commitOnly = $commitOnly | append $name -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $commitOnly -}}

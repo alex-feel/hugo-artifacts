@@ -14,6 +14,12 @@
   so an avatar-beside-text-column layout is one flex rule away for the
   consuming site.
 
+  The years on GitHub are a current fact, so the tenure item carries
+  data-window="current" and the as-of label after its text, separated by one
+  literal space on the same line, and the item closes directly on the label
+  so no whitespace sits before its closing tag (the minify rule of
+  github-profile/section-headline.html).
+
   Context: the render.html context dict (.d carries the normalized data;
   .avatar and .position come from the shortcode call).
 */}}
@@ -66,9 +72,8 @@
     {{- partial "github-profile/icon.html" (dict "name" "link" "class" "github-profile__icon") }} <a href="{{ . }}" target="_blank" rel="noopener noreferrer">{{ . }}</a></span>
   {{- end }}
   {{- if gt $d.tenureYears 0 }}
-  <span class="github-profile__meta-item" data-meta="tenure" data-raw="{{ $d.tenureYears }}">
-    {{- partial "github-profile/icon.html" (dict "name" "github" "class" "github-profile__icon") }} {{ T "github_profile_member_years" (dict "count" $d.tenureYears "formatted" (lang.FormatNumber 0 $d.tenureYears)) | default (printf "%d years on GitHub" $d.tenureYears) -}}
-  </span>
+  <span class="github-profile__meta-item" data-meta="tenure" data-raw="{{ $d.tenureYears }}" data-window="current">
+    {{- partial "github-profile/icon.html" (dict "name" "github" "class" "github-profile__icon") }} {{ T "github_profile_member_years" (dict "count" $d.tenureYears "formatted" (lang.FormatNumber 0 $d.tenureYears)) | default (printf "%d years on GitHub" $d.tenureYears) }}{{ with partial "github-profile/as-of.html" (dict "mode" $.asOf "tag" "span") }} {{ . }}{{ end }}</span>
   {{- end }}
   </div>
 </section>

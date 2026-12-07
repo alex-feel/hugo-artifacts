@@ -6,7 +6,7 @@
 # take the probe's false arm -- remove the guard and this build dies on a
 # missing partial while every url-retirement-importing fixture stays green.
 #
-# It is separate rather than merged into the base file because the two offline
+# It is separate rather than merged into the base file because the offline
 # builds must keep building under Hugo's DEFAULT security posture with nothing
 # fetched: the allow-list below is what makes a loopback fetch possible at all,
 # it is a TEST HARNESS affordance, and a consuming site fetching GitHub's real
@@ -29,5 +29,5 @@
 
   # The fixture seam serves the origin-backed login's canned identity only when
   # this names the origin, so the avatar-fetch page degrades to the identity
-  # chip -- silently, with nothing fetched -- in the two offline builds.
+  # chip -- silently, with nothing fetched -- in the offline builds.
   github_profile_fixture_origin = 'http://127.0.0.1:1717'

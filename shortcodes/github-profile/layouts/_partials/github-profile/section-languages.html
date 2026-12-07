@@ -18,10 +18,19 @@
   magnitude on a real profile. data-language-attribution says how each
   repository's bytes were attributed to the person -- "repository" (whole
   byte counts, the owned set's basis) or "authorship-weighted" (contributed
-  repositories scaled by the person's share of default-branch commits) --
+  repositories scaled by the ratio of the person's own commits there to the
+  repository's default-branch commits by anyone over the period) --
   so a consumer can also tell WEIGHTED numbers from whole-repository ones.
 
-  .pct arrives from derive.html ALREADY rendered to one decimal place, which
+  The two rows differ in time too. Owned shares are today's byte counts of
+  today's repositories, a current fact: the list carries data-window="current"
+  and the as-of label follows the title. The worked-in row weighs each
+  repository by the person's own commits over the card's period, so the
+  window statement follows the title instead; when that weighting is
+  incomplete (a work request failed, or the worked-in request did) the row is
+  not rendered at all, never replaced by a row built another way.
+
+  .pct arrives from derive-languages.html ALREADY rendered to one decimal place, which
   is why the three surfaces below print it verbatim: the visible text, the
   data-pct attribute and the custom property carry one string and cannot
   drift apart. Do not re-format it here, and do not compute a share from
@@ -40,10 +49,15 @@
   {{- $labelFallback = "Languages in repositories worked in" -}}
 {{- end -}}
 {{- $label := T $labelKey | default $labelFallback -}}
-{{- if gt (len $d.languages) 0 -}}
+{{- if and $d.languagesAvailable (gt (len $d.languages) 0) -}}
 <section class="github-profile__section github-profile__section--languages">
   {{- partial "github-profile/section-title.html" (dict "token" "languages" "key" $labelKey "fallback" $labelFallback) }}
-  <ul class="github-profile__languages" data-language-scope="{{ $scope }}" data-language-attribution="{{ $attribution }}" aria-label="{{ $label }}">
+  {{- if eq $scope "worked-in" }}
+  {{ partial "github-profile/window-statement.html" (dict "scope" $d.historyEffective "from" $d.window.periodFromDay "to" $d.window.periodToDay "tag" "p" "class" "") }}
+  {{- else }}
+  {{ partial "github-profile/as-of.html" (dict "mode" .asOf "tag" "p") }}
+  {{- end }}
+  <ul class="github-profile__languages" data-language-scope="{{ $scope }}" data-language-attribution="{{ $attribution }}"{{ if ne $scope "worked-in" }} data-window="current"{{ end }} aria-label="{{ $label }}">
     {{- range $d.languages }}
     <li class="github-profile__lang"
         data-lang="{{ .name }}"

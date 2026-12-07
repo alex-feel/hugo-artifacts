@@ -1,0 +1,9 @@
+# Applied on top of hugo.toml with `hugo --config hugo.toml,east.toml`, for
+# the offline build whose site time zone lies east of UTC. Hugo parses a date
+# that carries no offset in the site's time zone, so a template that does not
+# name UTC explicitly starts such a date on the previous UTC day here, and a
+# calendar-day label would read "yesterday" on the build day itself. The two
+# other offline builds run in UTC, where that mistake changes nothing, so this
+# build is the one that can see it; every spec that loops over the offline
+# builds asserts the same strings against it.
+timeZone = 'Europe/Moscow'

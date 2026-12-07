@@ -1,0 +1,118 @@
+{{/*
+  Sends one GraphQL request through the retry loop and reads its envelope:
+  the one call every request partial of this module makes, so each reports a
+  failure in the same vocabulary.
+
+  A refusal of the whole request -- HTTP 200 with errors[] and no data, which
+  is how GitHub answers once the GraphQL rate limit is spent -- is an answer
+  Hugo's response cache stores like any other, under a key that names the
+  build day, so every later build of the same UTC day would read it back
+  after the limit had reset. GitHub sends the time the limit resets with the
+  refusal (X-RateLimit-Reset, UTC epoch seconds; Hugo hands the header over
+  under Go's canonical spelling, X-Ratelimit-Reset). When a refusal of the
+  rate-limit class names a reset that has already passed, it was cached by an
+  earlier build, so the request goes out again with that reset named inside
+  the request itself, as a GraphQL comment closing the query, which GitHub
+  ignores: the first build after the reset reaches GitHub, and every later
+  build of the day reads that answer from the cache. The reset must change
+  the request and not just the cache key, because within one build Hugo
+  reuses a response by its URL and request options alone, the key option
+  excluded (resources/resource_factories/create/remote.go, v0.164.0), so the
+  same request under another key would be answered with the refusal again.
+  A reset still ahead means the limit is still spent, and nothing more is
+  sent for this request. A refusal that names no reset is kept until the day
+  in the key changes.
+
+  An answer to such a repeated request can itself be a refusal an earlier
+  build cached, naming a later reset; it is treated the same way, each time
+  with the original request and the newer reset, so the chain follows the
+  resets forward. Every link names a reset strictly later
+  than the one before, and each rate-limit window lasts an hour, so the
+  links one build day's builds can have cached number at most 25 and the
+  loop's bound of 26 is never what stops it.
+
+  Context expectations:
+  - .kind, .body, .user, .day, .token, .tokenFp: as github-profile/fetch-retry.html
+    takes them.
+
+  Returns (dict):
+  - .ok (bool)           The transport delivered a response. Which root field
+                         of .data must resolve is the caller's question.
+  - .answered (bool)     The transport delivered a response that carried a
+                         data object (github-profile/graphql-envelope.html).
+                         A request that addresses its entries through
+                         aliases reads a null alias as an entry GitHub
+                         withheld only when this is true; otherwise GitHub
+                         refused the whole request, and it failed.
+  - .hostDown (bool)     The host-down breaker was open, so nothing was sent.
+  - .data (map)          The envelope's data object; an empty dict when the
+                         transport failed or the response carried none.
+  - .errors (slice)      The envelope's errors[] entries.
+  - .errorClass (string) The transport's class when it failed, otherwise the
+                         envelope's (graphql-envelope.html).
+  - .statusCode (int)    The last attempt's HTTP status (200 for an envelope).
+  - .message (string)    The transport's error message, or the envelope's first
+                         error message; "" when there is none.
+  - .attempts (int)      How many attempts ran.
+  - .waitHintSeconds (int) The transport's retry hint (a rate-limit reset).
+*/}}
+
+{{- $ctx := . -}}
+{{- $fetch := partial "github-profile/fetch-retry.html" $ctx -}}
+{{- $previous := 0 -}}
+{{- range seq 26 -}}
+  {{- $reset := 0 -}}
+  {{- $last := $fetch.result -}}
+  {{- if $last.ok -}}
+    {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $last) -}}
+    {{- if and (not $env.answered) (eq $env.errorClass "primary-rate-limit") -}}
+      {{/* Leading zeros are stripped before the base-0 cast, which would
+           read them as octal; try absorbs anything else unparseable. */}}
+      {{- with index $last.headers "X-Ratelimit-Reset" -}}
+        {{- with index . 0 -}}
+          {{- $val := strings.TrimLeft "0" (trim (printf "%v" .) " \t") -}}
+          {{- if $val -}}
+            {{- with try (int $val) -}}
+              {{- with .Value -}}
+                {{- $reset = . -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if or (le $reset $previous) (gt $reset (int now.Unix)) -}}
+    {{- break -}}
+  {{- end -}}
+  {{- $previous = $reset -}}
+  {{- $request := transform.Unmarshal (dict "format" "json") $ctx.body -}}
+  {{- $again := jsonify (dict "query" (printf "%s\n# after-reset %d" (index $request "query") $reset) "variables" (index $request "variables")) -}}
+  {{- $fetch = partial "github-profile/fetch-retry.html" (merge $ctx (dict "body" $again)) -}}
+{{- end -}}
+
+{{- $result := $fetch.result -}}
+{{- $out := dict
+  "ok" $result.ok
+  "answered" false
+  "hostDown" $fetch.hostDownSkipped
+  "data" (dict)
+  "errors" (slice)
+  "errorClass" $result.errorClass
+  "statusCode" $result.statusCode
+  "message" $result.errorMessage
+  "attempts" $fetch.attemptsUsed
+  "waitHintSeconds" $result.waitHintSeconds
+-}}
+{{- if $result.ok -}}
+  {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $result) -}}
+  {{- $out = merge $out (dict
+    "answered" $env.answered
+    "data" $env.data
+    "errors" $env.errors
+    "errorClass" $env.errorClass
+    "message" $env.message
+  ) -}}
+{{- end -}}
+
+{{- return $out -}}

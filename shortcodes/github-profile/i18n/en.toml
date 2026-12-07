@@ -5,21 +5,29 @@
 # rules, and `formatted` carries the same number already grouped for the locale. Always
 # interpolate `{{ .formatted }}`, never `{{ .count }}` -- i18n templates have no function
 # map, so a translation cannot format a number itself and raw digits would print
-# ungrouped. Bare unit-word tables (calendar_unit, the org_stat_* keys) instead receive
-# the raw count alone for form selection and contain no interpolation.
+# ungrouped. Bare unit-word tables (calendar_unit, the metric_* keys, the org_stat_*
+# keys) instead receive the count alone for form selection and contain no
+# interpolation: the number as the card prints it, so beside a compact number such as
+# 2.2k they receive the value it reads as (2200), never the raw count. The day-ladder
+# tables (days_ago, months_ago, years_ago) receive the raw count and interpolate it
+# as {{ .Count }}.
 
 github_profile_attribution_suffix = "on GitHub"
 github_profile_hireable = "Open to opportunities"
-github_profile_metric_commits = "commits"
-github_profile_metric_prs = "pull requests (authored)"
-github_profile_metric_merged_prs = "merged pull requests"
-github_profile_metric_reviews = "pull request reviews given"
-github_profile_metric_external_repos = "external repositories"
-github_profile_metric_external_orgs = "organizations"
-github_profile_metric_recent_days = "active days in the last 90"
 github_profile_streak_current = "current streak"
 github_profile_streak_longest = "longest streak"
-github_profile_calendar_period = "last 12 months"
+# The period every number covers, stated once per section: the history
+# parameter's two values. Window statements are day-or-coarser claims under the
+# daily-rebuild contract the README documents.
+github_profile_window_year = "last 12 months"
+github_profile_window_all = "all time"
+# Between the headline strip's window statement and its first metric.
+github_profile_window_sep = ": "
+# The prefix of the "as of <build date>" label on current facts; the date
+# follows it inside a <time> element.
+github_profile_as_of = "as of"
+github_profile_today = "today"
+github_profile_yesterday = "yesterday"
 github_profile_calendar_less = "Less"
 github_profile_calendar_more = "More"
 # Two labels for one section, selected by the language-scope parameter. The
@@ -42,6 +50,50 @@ github_profile_rank_label = "activity score"
 # clip-hide the carrying github-profile__sep elements.
 github_profile_sep = ", "
 github_profile_note_sep = " — "
+
+[github_profile_days_ago]
+one = "1 day ago"
+other = "{{ .Count }} days ago"
+
+[github_profile_months_ago]
+one = "1 month ago"
+other = "{{ .Count }} months ago"
+
+[github_profile_years_ago]
+one = "1 year ago"
+other = "{{ .Count }} years ago"
+
+# Bare unit words for the headline strip, where the count renders separately.
+# The counts are the person's own created work over the stated period.
+[github_profile_metric_commits]
+one = "commit"
+other = "commits"
+
+[github_profile_metric_prs]
+one = "pull request opened"
+other = "pull requests opened"
+
+# The merged-prs addition beside the pull requests opened: how many of them
+# were merged.
+[github_profile_metric_merged_prs]
+one = "merged"
+other = "merged"
+
+[github_profile_metric_reviews]
+one = "pull request review given"
+other = "pull request reviews given"
+
+[github_profile_metric_external_repos]
+one = "external repository"
+other = "external repositories"
+
+[github_profile_metric_external_orgs]
+one = "organization"
+other = "organizations"
+
+[github_profile_metric_active_days]
+one = "active day"
+other = "active days"
 
 [github_profile_member_years]
 one = "1 year on GitHub"
@@ -82,12 +134,12 @@ one = "commit"
 other = "commits"
 
 [github_profile_org_stat_prs]
-one = "pull request"
-other = "pull requests"
+one = "pull request opened"
+other = "pull requests opened"
 
 [github_profile_org_stat_issues]
-one = "issue"
-other = "issues"
+one = "issue opened"
+other = "issues opened"
 
 [github_profile_org_stat_reviews]
 one = "review"

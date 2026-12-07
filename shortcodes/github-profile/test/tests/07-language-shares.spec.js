@@ -15,7 +15,7 @@
 // whole number, values ROUNDING onto one, ordinary decimals, and a share
 // under 0.05% -- and those cases are what these assertions stand on.
 //
-// The fix formats the share once, in derive.html, rather than at each render
+// The fix formats the share once, in derive-languages.html, rather than at each render
 // site, so all three surfaces of an item carry ONE string. That is asserted
 // directly below: a fix reapplied at two of the three sites is a fix that
 // drifts the moment a fourth surface is added.
@@ -132,5 +132,24 @@ for (const build of BUILDS) {
     assert.ok(hcl, 'the sub-0.05% language must still be listed');
     assert.equal(textOf(element(hcl.inner, 'github-profile__lang-pct').inner), '0.0%');
     assert.equal(attr(hcl.openTag, 'data-pct'), '0.0');
+  });
+}
+
+for (const build of BUILDS) {
+  test(`[${build.name}] the owned row is a current fact and says as of when`, () => {
+    // Owned shares are today's byte counts of today's repositories, not a
+    // number over the period, so the row carries data-window="current" and the
+    // as-of label instead of a window statement.
+    const section = element(page(build.dir), 'github-profile__section--languages');
+    const list = element(section.inner, 'github-profile__languages');
+    assert.match(list.openTag, /data-window="?current"?/);
+    assert.equal(element(section.inner, 'github-profile__window'), null, 'no window statement');
+    const asOf = element(section.inner, 'github-profile__as-of');
+    assert.ok(asOf, 'the as-of label renders');
+    assert.equal(asOf.name, 'p');
+    assert.ok(
+      section.inner.indexOf(asOf.outer) < section.inner.indexOf(list.outer),
+      'after the title, before the list',
+    );
   });
 }

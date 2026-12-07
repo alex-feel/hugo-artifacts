@@ -1,20 +1,24 @@
 {{/*
-  Headline metric strip: the numbers a reader scans first. Renders commits,
-  pull requests (the lifetime merged count when the merged-prs parameter
-  fetched one, otherwise the authored count with an honest label), the
-  external-collaboration footprint, and 90-day recency. Every metric carries
-  the raw integer in data-raw so sites can restyle, sort, or announce it.
+  Headline metric strip: the numbers a reader scans first, over the period
+  the strip opens with. In order: the window statement, the person's own
+  commits (when the count is complete), the pull requests they opened, how
+  many of those were merged (when the merged-prs parameter asks and every
+  pull-request page resolved), the external repositories and organizations
+  contributed to (when the footprint is complete), the active days, the activity score (when computed), and
+  the private-contributions note. A number whose request failed is omitted,
+  never replaced. Every metric carries the raw integer in data-raw so sites
+  can restyle, sort, or announce it.
 
-  The strip separates its groups in the TEXT LAYER, not only visually: a
-  dedicated github-profile__sep element carrying real ", " text renders
-  between every pair of rendered metric groups (a first-rendered flag
+  The strip separates its groups in the TEXT LAYER, not only visually: the
+  window statement is followed by a github-profile__sep--window element
+  carrying ": ", a github-profile__sep element carrying real ", " text
+  renders between every pair of rendered metric groups (a first-rendered flag
   suppresses any leading separator), and a github-profile__sep--note element
   carrying a real " — " renders before the floor note. Consumer CSS that
   draws its own dividers can clip-hide the separators; without them, an
-  HTML-to-text extractor reads the strip as one glued run ("...last
-  90plus 7,880 private contributions..."), because CSS gaps and ::before
-  dividers never enter the DOM text layer. The space between each value and
-  its label is an explicit literal for the same reason.
+  HTML-to-text extractor reads the strip as one glued run, because CSS gaps
+  and ::before dividers never enter the DOM text layer. The space between
+  each value and its label is an explicit literal for the same reason.
 
   MINIFIER CONSTRAINT, and the reason every wrapper below closes on the SAME
   line as its last child rather than on a line of its own: Hugo's --minify
@@ -22,69 +26,67 @@
   whitespace that immediately follows it, even across a tag boundary. A
   newline-plus-indent sitting just inside a wrapper's closing tag is such a
   run, so it wins and the note separator's own LEADING space -- the one that
-  makes " — " read as " — " -- is deleted, publishing "90— plus" to an
-  extractor that trims each element. The separator can only carry its own
-  spacing while NO whitespace text node precedes it: none inside the previous
-  wrapper, and none between that wrapper and the separator (which is what the
-  {{- -}} markers on the control lines between the groups guarantee). Do not
-  reformat a closing tag onto its own line and do not drop those markers. A
-  numeric character reference (&#32;) is not a workaround: it is decoded
-  before the whitespace pass and dropped with it.
+  makes " — " read as " — " -- is deleted, publishing "63 active days— plus"
+  to an extractor that trims each element. The separator can only carry its
+  own spacing while NO whitespace text node precedes it: none inside the
+  previous wrapper, and none between that wrapper and the separator (which is
+  what the {{- -}} markers on the control lines between the groups
+  guarantee). Do not reformat a closing tag onto its own line and do not drop
+  those markers. A numeric character reference (&#32;) is not a workaround:
+  it is decoded before the whitespace pass and dropped with it.
 
-  Context: the render.html context dict (.d carries the normalized data).
+  Context: the render.html context dict (.d carries the normalized data;
+  .mergedPrs is the shortcode's merged-prs parameter).
 */}}
 
 {{- $d := .d -}}
+{{- $sep := T "github_profile_sep" | default ", " -}}
 {{- $first := true -}}
 <section class="github-profile__section github-profile__section--headline">
-  <span class="github-profile__metric" data-metric="commits" data-raw="{{ $d.totals.commits }}">
+  {{ partial "github-profile/window-statement.html" (dict "scope" $d.historyEffective "from" $d.window.periodFromDay "to" $d.window.periodToDay "tag" "span" "class" "") }}<span class="github-profile__sep github-profile__sep--window">{{ T "github_profile_window_sep" | default ": " }}</span>
+  {{- if $d.commits.available }}
+  <span class="github-profile__metric" data-metric="commits" data-raw="{{ $d.commits.value }}">
     {{- partial "github-profile/icon.html" (dict "name" "commit" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.totals.commits }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_commits" | default "commits" }}</span></span>
+    <span class="github-profile__metric-value">{{ $commits := partial "github-profile/compact-count.html" (dict "count" $d.commits.value "key" "github_profile_metric_commits" "one" "commit" "other" "commits") }}{{ $commits.value }}</span> <span class="github-profile__metric-label">{{ $commits.unit }}</span></span>
   {{- $first = false -}}
-  {{- if ge $d.mergedPrCount 0 -}}
-  {{- if not $first }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
-  <span class="github-profile__metric" data-metric="prs-merged" data-raw="{{ $d.mergedPrCount }}">
-    {{- partial "github-profile/icon.html" (dict "name" "pull-request" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.mergedPrCount }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_merged_prs" | default "merged pull requests" }}</span></span>
-  {{- $first = false -}}
-  {{- else -}}
-  {{- if not $first }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
+  {{- end -}}
+  {{- if not $first }}<span class="github-profile__sep">{{ $sep }}</span>{{ end }}
   <span class="github-profile__metric" data-metric="prs" data-raw="{{ $d.totals.prs }}">
     {{- partial "github-profile/icon.html" (dict "name" "pull-request" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.totals.prs }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_prs" | default "pull requests (authored)" }}</span></span>
+    <span class="github-profile__metric-value">{{ $prs := partial "github-profile/compact-count.html" (dict "count" $d.totals.prs "key" "github_profile_metric_prs" "one" "pull request opened" "other" "pull requests opened") }}{{ $prs.value }}</span> <span class="github-profile__metric-label">{{ $prs.unit }}</span></span>
   {{- $first = false -}}
+  {{- if and .mergedPrs $d.commits.mergedAvailable -}}
+  <span class="github-profile__sep">{{ $sep }}</span>
+  <span class="github-profile__metric" data-metric="prs-merged" data-raw="{{ $d.commits.merged }}">
+    <span class="github-profile__metric-value">{{ $merged := partial "github-profile/compact-count.html" (dict "count" $d.commits.merged "key" "github_profile_metric_merged_prs" "one" "merged" "other" "merged") }}{{ $merged.value }}</span> <span class="github-profile__metric-label">{{ $merged.unit }}</span></span>
   {{- end -}}
-  {{- if gt $d.externalRepos 0 -}}
-  {{- if not $first }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
+  {{- if and $d.footprintAvailable (gt $d.externalRepos 0) -}}
+  <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="external-repos" data-raw="{{ $d.externalRepos }}">
     {{- partial "github-profile/icon.html" (dict "name" "repo" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.externalRepos }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_external_repos" | default "external repositories" }}</span></span>
-  {{- $first = false -}}
+    <span class="github-profile__metric-value">{{ $repos := partial "github-profile/compact-count.html" (dict "count" $d.externalRepos "key" "github_profile_metric_external_repos" "one" "external repository" "other" "external repositories") }}{{ $repos.value }}</span> <span class="github-profile__metric-label">{{ $repos.unit }}</span></span>
   {{- end -}}
-  {{- if gt $d.externalOrgs 0 -}}
-  {{- if not $first }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
+  {{- if and $d.footprintAvailable (gt $d.externalOrgs 0) -}}
+  <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="external-orgs" data-raw="{{ $d.externalOrgs }}">
     {{- partial "github-profile/icon.html" (dict "name" "org" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ partial "github-profile/compact-number.html" $d.externalOrgs }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_external_orgs" | default "organizations" }}</span></span>
-  {{- $first = false -}}
+    <span class="github-profile__metric-value">{{ $orgs := partial "github-profile/compact-count.html" (dict "count" $d.externalOrgs "key" "github_profile_metric_external_orgs" "one" "organization" "other" "organizations") }}{{ $orgs.value }}</span> <span class="github-profile__metric-label">{{ $orgs.unit }}</span></span>
   {{- end -}}
-  {{- if not $first }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
-  <span class="github-profile__metric" data-metric="recent-90d-days" data-raw="{{ $d.recentActive }}">
+  <span class="github-profile__sep">{{ $sep }}</span>
+  <span class="github-profile__metric" data-metric="active-days" data-raw="{{ $d.activeDays }}">
     {{- partial "github-profile/icon.html" (dict "name" "issue" "class" "github-profile__icon") }}
-    <span class="github-profile__metric-value">{{ $d.recentActive }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_recent_days" | default "active days in the last 90" }}</span></span>
-  {{- $first = false -}}
+    <span class="github-profile__metric-value">{{ $d.activeDays }}</span> <span class="github-profile__metric-label">{{ T "github_profile_metric_active_days" $d.activeDays | default (cond (eq $d.activeDays 1) "active day" "active days") }}</span></span>
   {{- with $d.rankLevel -}}
-  {{- if not $first }}<span class="github-profile__sep">{{ T "github_profile_sep" | default ", " }}</span>{{ end }}
+  <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__rank" data-rank-level="{{ . }}" data-rank-percentile="{{ $d.rankPercentile }}">
     <span class="github-profile__metric-value">{{ . }}</span> <span class="github-profile__metric-label">{{ T "github_profile_rank_label" | default "activity score" }}</span></span>
-  {{- $first = false -}}
   {{- end -}}
   {{- if gt $d.totals.restricted 0 -}}
   {{- /* The count reaches i18n preformatted: translation templates have no
        function map, so a site override cannot call lang.FormatNumber
        itself and would otherwise print ungrouped digits. */ -}}
   {{- $restrictedFormatted := lang.FormatNumber 0 $d.totals.restricted -}}
-  {{- if not $first }}<span class="github-profile__sep github-profile__sep--note">{{ T "github_profile_note_sep" | default " — " }}</span>{{ end }}
+  <span class="github-profile__sep github-profile__sep--note">{{ T "github_profile_note_sep" | default " — " }}</span>
   <span class="github-profile__floor-note" data-metric="restricted-count" data-raw="{{ $d.totals.restricted }}">
     {{- T "github_profile_restricted_note" (dict "count" $d.totals.restricted "formatted" $restrictedFormatted) | default (printf "plus %s private contributions" $restrictedFormatted) -}}
   </span>

@@ -1,0 +1,515 @@
+{{/*
+  FIXTURE SEAM -- shadows github-profile/fetch-once.html from the imported
+  module.
+
+  Hugo resolves a site's own layouts/ ahead of any module's, so this file wins
+  the lookup for the partial path "github-profile/fetch-once.html" and the
+  module's single network attempt never runs. That partial is the module's
+  only call to resources.GetRemote for the GitHub API, so everything above it
+  runs for real: the module's fetch.html and its request partials, the window,
+  the page chains, the retry loop, the circuit breaker, the envelope
+  classification, every warning, then build-query.html, the derive partials,
+  render.html and every section. The avatar copies of avatar="fetch" never pass
+  through here (avatar.html calls resources.GetRemote itself), which is what
+  lets the origin build fetch a real image from the suite's loopback origin.
+
+  Each call is one request. The seam decodes the request body, reads the
+  GraphQL operation name and the variables, and answers from
+  data/github-profile-fetch.json (read with hugo.Data, never the deprecated
+  .Site.Data), shaped as GitHub's own response envelope:
+
+  - GitHubProfileSnapshot: responses.snapshot.<login>. The login origin-dev
+    is answered here instead, because its avatar URL depends on the build:
+    it names site.Params.github_profile_fixture_origin when origin.toml sets
+    it, and is empty otherwise, so the offline builds render that identity
+    with no image and nothing fetched. Any other login gets the envelope
+    GitHub returns for an unknown login (null core and byRepo, one NOT_FOUND
+    error), which the module classifies as not-found.
+  - GitHubProfileYearTotals / GitHubProfileYearLists: data.user.y<YEAR> from
+    responses.yearTotals / yearLists.<login>, for exactly the years the query
+    names, so a request grouping the years wrongly asks for a block nothing is
+    canned for.
+  - GitHubProfilePullRequests: responses.pullRequests.<login>.<scope>.<after>,
+    where the scope is the year when $from is that year's January 1 and the
+    year is canned for the login, and "window" otherwise, and <after> is the
+    $after cursor ("" for a first page).
+  - GitHubProfilePullRequestCommits: data.p<i> from
+    responses.pullRequestCommits["<owner>/<name>#<number>"][<cursor>], per
+    aliased block.
+  - GitHubProfileHistory: data.r<i> from
+    responses.history.<scope>["<owner>/<name>"][<cursor or "">], where the
+    scope is "window" when the request declares $since and "all" otherwise.
+  - GitHubProfileCodeRepositories: data.c<i> from
+    responses.codeRepositories.<scope>["<owner>/<name>"], where the scope
+    is "window" when the request declares $since and "all" otherwise, as
+    for the history requests: the denominators differ by period, so a
+    request carrying the wrong period asks for answers nothing is canned
+    for, or for different ones.
+  The canned years are replayed on the build day: the seam moves a login's
+  canned contributionYears by the same number of years, so the latest one is
+  the build day's year, as on a live profile, and answers a yearly block or a
+  pull-request chain of a moved year with the canned answer of the year it was
+  moved from. The build year's chain therefore runs to the build day, and a
+  canned latest year whose chain names the window chain keeps one answer for
+  both, which it must on December 31, when the window is the build year and
+  the two requests are the same.
+  A string where an answer is expected names another scope of the same table,
+  whose answer applies. Two shorthands keep a profile with thousands of
+  entries short: a history page whose nodes is a number N answers N commits
+  tied to no pull request, each with an object id of its own, and a
+  pull-request page whose nodes is a map of
+  "count" N and "pullRequest" P answers N copies of the node P.
+
+  The seam picks its answer without reading most of what a request carries,
+  so it checks that part itself and raises errorf on a mismatch, or a request
+  carrying it wrong would be answered as if it were right:
+  - every cache key names the build day, so a cached response refreshes;
+  - every date variable is a whole-second UTC timestamp at a day's first or
+    last second;
+  - a $from/$to pair -- the snapshot's and every pull-request page's
+    contributionsCollection -- is the 12-month window ending on the build day,
+    or, for a pull-request page, one contribution year no later than the build
+    day's: January 1 through December 31, and in the build day's year through
+    the build day. Exact bounds keep every such span inside the one year
+    GitHub accepts, so no separate span check is needed.
+  A history or worked-in request's $since and $until carry the shape check
+  alone, and the yearly blocks' dates are literals inside the query, which
+  the seam never reads (10-query-shape.spec.js asserts how build-query.html
+  writes them). A request nothing is canned for raises errorf naming
+  it: an unanswered request must break the build, never degrade silently, or
+  a spec would pass against the degraded rendering.
+
+  Per-page controls, read from the rendering page's front matter. Each key
+  names a request as "<operation>:<after>", where <after> is the request's
+  $after variable, or its first alias's $a0, and empty for a first page:
+  - github_profile_fixture_fail: every attempt of that request answers HTTP
+    502, classified by the module's own classify-error.html -- a status, so
+    the host-down breaker stays closed, and the class "server", which is not
+    an early-break class, so the real retry loop makes all of its attempts
+    and then warns exactly as it would against GitHub.
+  - github_profile_fixture_limit: every attempt of that request answers HTTP
+    403 carrying the rate-limit headers GitHub documents for a limit it
+    enforces with that status -- X-Ratelimit-Remaining 0 and an
+    X-Ratelimit-Reset three days after the build day began, under the
+    spelling Hugo hands response headers over in -- classified by the
+    module's own classify-error.html. The reset lies more than a day ahead
+    on any build, so the wait hint the classifier derives from it is its
+    one-day ceiling and the warning that prints it reads the same every
+    time; "primary-rate-limit" is an early-break class, so the real retry
+    loop stops after the first attempt.
+  - github_profile_fixture_withhold: that request answers HTTP 200 with its
+    first aliased block null and one NOT_FOUND error naming it, the shape
+    GitHub returns for an entry it will not resolve inside an answered
+    request.
+  - github_profile_fixture_refuse: that request answers HTTP 200 with no data
+    object and one RATE_LIMIT error, the body GitHub returns when the GraphQL
+    rate limit is spent (recorded on the wire as
+    {"errors":[{"type":"RATE_LIMIT","code":"graphql_rate_limit","message":
+    "API rate limit already exceeded for user ID <id>."}]}): a refusal of the
+    whole request, which nothing in it was executed for.
+  - github_profile_fixture_refuse_reset: the X-Ratelimit-Reset header that
+    refusal carries, under the spelling Hugo hands response headers over in.
+    "future" names the build day's last second plus an hour, a limit still
+    spent, so the module must not send the request again; "past" names an
+    hour before the build day began, a refusal an earlier build cached and
+    whose limit has since reset, so the module sends the request again with
+    its query closed by the comment "# after-reset <epoch>", and the seam
+    answers that request as if nothing were refused. Absent, the refusal
+    carries no reset header and must not be sent again either. A query naming
+    any other reset raises errorf. The seam names no cache, so it cannot see
+    what makes the repetition necessary: within one build Hugo answers a
+    request it has seen by its URL and options, whatever the key, which is
+    why the module changes the request itself rather than only its key.
+  - github_profile_fixture_forbid (a list): a request whose operation name or
+    "<operation>:<after>" key is listed raises errorf, so a page proves that
+    the module never sends it.
+  The seam reads these keys through the global page, which is the page whose
+  shortcode is rendering only while no template renders another page's
+  content. The fixture's layouts render none, and hugo.toml disables the RSS
+  feed, whose built-in template would render every page's summary under the
+  home page.
+
+  The token is never sent anywhere. The module checks HUGO_GITHUB_TOKEN
+  before any request, so the runners export a placeholder for every build.
+
+  Context and return: identical to the module partial (.url, .method, .body,
+  .cacheKey, .token, .timeout -> ok, value, statusCode, headers, errorClass,
+  errorMessage, waitHintSeconds).
+*/}}
+
+{{- $fixture := index hugo.Data "github-profile-fetch" -}}
+{{- $responses := dict -}}
+{{- with $fixture -}}
+  {{- $responses = index . "responses" | default (dict) -}}
+{{- else -}}
+  {{/* Every assertion about the rendered widget would pass vacuously against
+       the identity chip if the seam degraded here, so it fails the build. */}}
+  {{- errorf "[github-profile fixture] data/github-profile-fetch.json did not load, so the offline seam has no canned response to serve." -}}
+{{- end -}}
+
+{{- $buildDay := partial "github-profile/build-day.html" "" -}}
+{{- $window := partial "github-profile/window.html" (dict "day" $buildDay "history" "year") -}}
+{{- if not (strings.Contains .cacheKey (printf ":%s:" $buildDay)) -}}
+  {{- errorf "[github-profile fixture] A request carries the cache key %q, which does not name the build day %s, so its cached response would never refresh." .cacheKey $buildDay -}}
+{{- end -}}
+
+{{- $body := transform.Unmarshal (dict "format" "json") .body -}}
+{{- $query := printf "%v" (index $body "query") -}}
+{{/* A request the module repeats after a refusal whose reset has passed
+     closes its query with a comment naming that reset. */}}
+{{- $repeat := "" -}}
+{{- with findRESubmatch `\n# after-reset (\d+)$` $query 1 -}}
+  {{- $repeat = index (index . 0) 1 -}}
+{{- end -}}
+{{- $vars := index $body "variables" | default (dict) -}}
+{{- $op := "" -}}
+{{- with findRESubmatch `^query (\w+)` $query 1 -}}
+  {{- $op = index (index . 0) 1 -}}
+{{- else -}}
+  {{- errorf "[github-profile fixture] A GraphQL request carries no operation name, so the offline seam cannot tell which canned response answers it: %s" $query -}}
+{{- end -}}
+{{- $after := printf "%v" (or (index $vars "after") (index $vars "a0") "") -}}
+{{- $login := printf "%v" (index $vars "login" | default "") -}}
+{{- $request := printf "%s:%s" $op $after -}}
+
+{{/* How far the login's canned years move: from its latest canned
+     contribution year to the build day's year. */}}
+{{- $cannedYears := slice -}}
+{{- with index (index $responses "snapshot" | default (dict)) $login -}}
+  {{- with index . "data" -}}
+    {{- with index . "core" -}}
+      {{- with index . "contributionsCollection" -}}
+        {{- $cannedYears = index . "contributionYears" | default (slice) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $latestCanned := 0 -}}
+{{- range $cannedYears -}}
+  {{- if gt (int .) $latestCanned -}}
+    {{- $latestCanned = int . -}}
+  {{- end -}}
+{{- end -}}
+{{- $shift := 0 -}}
+{{- with $latestCanned -}}
+  {{- $shift = sub $window.year . -}}
+{{- end -}}
+
+{{/* The refusal this page asks for, and the reset it names. Only the refused
+     request of a page whose refusal reset in the past may be repeated, and
+     only naming that reset. */}}
+{{- $refused := eq (printf "%v" (page.Params.github_profile_fixture_refuse | default "")) $request -}}
+{{- $resetMode := printf "%v" (page.Params.github_profile_fixture_refuse_reset | default "") -}}
+{{- $reset := 0 -}}
+{{- if eq $resetMode "future" -}}
+  {{- $reset = add (time.AsTime (printf "%sT23:59:59Z" $buildDay)).Unix 3600 -}}
+{{- else if eq $resetMode "past" -}}
+  {{- $reset = sub (time.AsTime (printf "%sT00:00:00Z" $buildDay)).Unix 3600 -}}
+{{- end -}}
+{{- with $repeat -}}
+  {{- if not (and $refused (eq $resetMode "past") (eq . (string $reset))) -}}
+    {{- errorf "[github-profile fixture] The module sent %s again naming the rate-limit reset %s, which no refusal of this page reported as passed." $request . -}}
+  {{- end -}}
+  {{- $refused = false -}}
+{{- end -}}
+
+{{- range $name := slice "from" "to" "since" "until" -}}
+  {{- with index $vars $name -}}
+    {{- if not (findRE `^\d{4}-\d{2}-\d{2}T(00:00:00|23:59:59)Z$` (printf "%v" .)) -}}
+      {{- errorf "[github-profile fixture] %s carries the date variable %s = %q, which is not a day's first or last second in UTC; GitHub would reject it." $request $name (printf "%v" .) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* A contributionsCollection's $from/$to: the 12-month window, or, for a
+     pull-request page, one contribution year ending on its December 31, or
+     on the build day in the build day's year. */}}
+{{- if or (isset $vars "from") (isset $vars "to") -}}
+  {{- $from := printf "%v" (index $vars "from" | default "") -}}
+  {{- $to := printf "%v" (index $vars "to" | default "") -}}
+  {{- $bounded := and (eq $from $window.from) (eq $to $window.to) -}}
+  {{- if and (not $bounded) (eq $op "GitHubProfilePullRequests") -}}
+    {{- with findRESubmatch `^(\d{4})-01-01T00:00:00Z$` $from 1 -}}
+      {{- $year := int (index (index . 0) 1) -}}
+      {{- $end := printf "%d-12-31T23:59:59Z" $year -}}
+      {{- if eq $year $window.year -}}
+        {{- $end = $window.to -}}
+      {{- end -}}
+      {{- $bounded = and (le $year $window.year) (eq $to $end) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $bounded -}}
+    {{- errorf "[github-profile fixture] %s carries from %q and to %q, which are neither the 12-month window ending on the build day (%s to %s) nor, for a pull-request page, one contribution year running to its December 31, or to the build day in the build day's year." $request $from $to $window.from $window.to -}}
+  {{- end -}}
+{{- end -}}
+
+{{- range page.Params.github_profile_fixture_forbid | default (slice) -}}
+  {{- if or (eq . $op) (eq . $request) -}}
+    {{- errorf "[github-profile fixture] The page forbids the request %s, and the module sent it." $request -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* The aliased blocks of an aliased request, in alias order: the entries
+     the module named through $o<i>, $n<i> (and $num<i>, $a<i>). */}}
+{{- $entries := slice -}}
+{{- range $i := seq 0 99 -}}
+  {{- with index $vars (printf "o%d" $i) -}}
+    {{- $entries = $entries | append (dict
+      "repo" (printf "%v/%v" . (index $vars (printf "n%d" $i)))
+      "number" (index $vars (printf "num%d" $i))
+      "after" (printf "%v" (or (index $vars (printf "a%d" $i)) ""))
+    ) -}}
+  {{- else -}}
+    {{- break -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Looks one canned answer up, following a string that names another
+     scope of the same table. */}}
+{{- $value := dict -}}
+{{- $missing := slice -}}
+
+{{- if eq $op "GitHubProfileSnapshot" -}}
+  {{- $snapshots := index $responses "snapshot" | default (dict) -}}
+  {{- if eq $login "origin-dev" -}}
+    {{- $avatarUrl := "" -}}
+    {{- with site.Params.github_profile_fixture_origin -}}
+      {{- $avatarUrl = printf "%s/avatar.png?s=200&v=4" . -}}
+    {{- end -}}
+    {{- $value = dict "data" (dict
+      "core" (dict
+        "login" "origin-dev"
+        "name" "Origin Dev"
+        "url" "https://github.com/origin-dev"
+        "avatarUrl" $avatarUrl
+      )
+      "byRepo" (dict "contributionsCollection" (dict
+        "commitContributionsByRepository" (slice)
+        "issueContributionsByRepository" (slice)
+        "pullRequestContributionsByRepository" (slice)
+        "pullRequestReviewContributionsByRepository" (slice)
+      ))
+    ) -}}
+  {{- else if isset $snapshots $login -}}
+    {{- $value = index $snapshots $login -}}
+    {{- if and $shift $cannedYears -}}
+      {{- $replayed := slice -}}
+      {{- range $cannedYears -}}
+        {{- $replayed = $replayed | append (add (int .) $shift) -}}
+      {{- end -}}
+      {{- $value = merge $value (dict "data" (dict "core" (dict "contributionsCollection" (dict "contributionYears" $replayed)))) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $value = dict
+      "data" (dict "core" nil "byRepo" nil)
+      "errors" (slice (dict
+        "type" "NOT_FOUND"
+        "path" (slice "core")
+        "message" (printf "Could not resolve to a User with the login of '%s'." $login)
+      ))
+    -}}
+  {{- end -}}
+
+{{- else if in (slice "GitHubProfileYearTotals" "GitHubProfileYearLists") $op -}}
+  {{- $table := cond (eq $op "GitHubProfileYearTotals") "yearTotals" "yearLists" -}}
+  {{- $years := index (index $responses $table | default (dict)) $login | default (dict) -}}
+  {{- $blocks := dict -}}
+  {{- range findRESubmatch `\by(\d{4}):` $query -1 -}}
+    {{- $alias := printf "y%s" (index . 1) -}}
+    {{- $canned := printf "y%d" (sub (int (index . 1)) $shift) -}}
+    {{- if isset $years $canned -}}
+      {{- $blocks = merge $blocks (dict $alias (index $years $canned)) -}}
+    {{- else -}}
+      {{- $missing = $missing | append (printf "%s of %s" $alias $login) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $value = dict "data" (dict "user" $blocks) -}}
+
+{{- else if eq $op "GitHubProfilePullRequests" -}}
+  {{- $chains := index (index $responses "pullRequests" | default (dict)) $login | default (dict) -}}
+  {{- $scope := "window" -}}
+  {{- with findRESubmatch `^(\d{4})-01-01T00:00:00Z$` (printf "%v" (index $vars "from")) 1 -}}
+    {{- $canned := string (sub (int (index (index . 0) 1)) $shift) -}}
+    {{- if isset $chains $canned -}}
+      {{- $scope = $canned -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $chain := index $chains $scope -}}
+  {{- if reflect.IsMap $chain -}}
+  {{- else if $chain -}}
+    {{- $chain = index $chains $chain -}}
+  {{- end -}}
+  {{- if and (reflect.IsMap $chain) (isset $chain $after) -}}
+    {{- $value = index $chain $after -}}
+    {{- $repeat := dict -}}
+    {{- with index $value "data" -}}
+      {{- with index . "user" -}}
+        {{- with index . "contributionsCollection" -}}
+          {{- with index . "pullRequestContributions" -}}
+            {{- if reflect.IsMap (index . "nodes") -}}
+              {{- $repeat = index . "nodes" -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with $repeat -}}
+      {{- $nodes := slice -}}
+      {{- range seq (int (index . "count")) -}}
+        {{- $nodes = $nodes | append (dict "pullRequest" (index $repeat "pullRequest")) -}}
+      {{- end -}}
+      {{- $value = merge $value (dict "data" (dict "user" (dict "contributionsCollection" (dict "pullRequestContributions" (dict "nodes" $nodes))))) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $missing = $missing | append (printf "page %q of the %s chain of %s" $after $scope $login) -}}
+  {{- end -}}
+
+{{- else if in (slice "GitHubProfilePullRequestCommits" "GitHubProfileHistory" "GitHubProfileCodeRepositories") $op -}}
+  {{- $data := dict -}}
+  {{- range $i, $e := $entries -}}
+    {{- $answer := false -}}
+    {{- $found := false -}}
+    {{- if eq $op "GitHubProfilePullRequestCommits" -}}
+      {{- $key := printf "%s#%v" $e.repo $e.number -}}
+      {{- with index (index $responses "pullRequestCommits" | default (dict)) $key -}}
+        {{- if isset . $e.after -}}
+          {{- $answer = index . $e.after -}}
+          {{- $found = true -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $data = merge $data (dict (printf "p%d" $i) $answer) -}}
+      {{- if not $found -}}
+        {{- $missing = $missing | append (printf "%s at %q" $key $e.after) -}}
+      {{- end -}}
+    {{- else if eq $op "GitHubProfileHistory" -}}
+      {{- $history := index $responses "history" | default (dict) -}}
+      {{- $scope := cond (isset $vars "since") "window" "all" -}}
+      {{- $pages := index (index $history $scope | default (dict)) $e.repo -}}
+      {{- if and $pages (not (reflect.IsMap $pages)) -}}
+        {{- $pages = index (index $history $pages | default (dict)) $e.repo -}}
+      {{- end -}}
+      {{- if and (reflect.IsMap $pages) (isset $pages $e.after) -}}
+        {{- $answer = index $pages $e.after -}}
+        {{- $found = true -}}
+        {{- $n := 0 -}}
+        {{- with index $answer "defaultBranchRef" -}}
+          {{- with index . "target" -}}
+            {{- with index . "history" -}}
+              {{- if not (reflect.IsSlice (index . "nodes")) -}}
+                {{- $n = int (index . "nodes") -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if gt $n 0 -}}
+          {{- $nodes := slice -}}
+          {{- range $k := seq $n -}}
+            {{- $nodes = $nodes | append (dict "oid" (sha1 (printf "%s|%s|%d" $e.repo $e.after $k)) "associatedPullRequests" (dict "totalCount" 0 "nodes" (slice))) -}}
+          {{- end -}}
+          {{- $answer = merge $answer (dict "defaultBranchRef" (dict "target" (dict "history" (dict "nodes" $nodes)))) -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $data = merge $data (dict (printf "r%d" $i) $answer) -}}
+      {{- if not $found -}}
+        {{- $missing = $missing | append (printf "%s history (%s) at %q" $e.repo $scope $e.after) -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $code := index $responses "codeRepositories" | default (dict) -}}
+      {{- $scope := cond (isset $vars "since") "window" "all" -}}
+      {{- $member := index (index $code $scope | default (dict)) $e.repo -}}
+      {{- if and $member (not (reflect.IsMap $member)) -}}
+        {{- $member = index (index $code $member | default (dict)) $e.repo -}}
+      {{- end -}}
+      {{- if reflect.IsMap $member -}}
+        {{- $answer = $member -}}
+        {{- $found = true -}}
+      {{- end -}}
+      {{- $data = merge $data (dict (printf "c%d" $i) $answer) -}}
+      {{- if not $found -}}
+        {{- $missing = $missing | append (printf "%s (%s)" $e.repo $scope) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if eq (len $entries) 0 -}}
+    {{- $missing = $missing | append "an aliased request with no entries" -}}
+  {{- end -}}
+  {{- $value = dict "data" $data -}}
+
+{{- else -}}
+  {{- $missing = $missing | append "an unknown operation" -}}
+{{- end -}}
+
+{{- if gt (len $missing) 0 -}}
+  {{- errorf "[github-profile fixture] Nothing is canned for the request %s: %s." $request (delimit $missing ", ") -}}
+{{- end -}}
+
+{{- $result := dict -}}
+{{- if eq (printf "%v" (page.Params.github_profile_fixture_fail | default "")) $request -}}
+  {{- $cls := partial "github-profile/classify-error.html" (dict "statusCode" 502 "headers" (dict) "body" "") -}}
+  {{- $result = dict
+    "ok" false
+    "value" nil
+    "statusCode" 502
+    "headers" (dict)
+    "errorClass" $cls.errorClass
+    "errorMessage" $cls.errorMessage
+    "waitHintSeconds" $cls.waitHintSeconds
+  -}}
+{{- else if eq (printf "%v" (page.Params.github_profile_fixture_limit | default "")) $request -}}
+  {{- $limitReset := ((time.AsTime (printf "%sT00:00:00Z" $buildDay)).AddDate 0 0 3).Unix -}}
+  {{- $headers := dict "X-Ratelimit-Remaining" (slice "0") "X-Ratelimit-Reset" (slice (string $limitReset)) -}}
+  {{- $cls := partial "github-profile/classify-error.html" (dict "statusCode" 403 "headers" $headers "body" "") -}}
+  {{- $result = dict
+    "ok" false
+    "value" nil
+    "statusCode" 403
+    "headers" $headers
+    "errorClass" $cls.errorClass
+    "errorMessage" $cls.errorMessage
+    "waitHintSeconds" $cls.waitHintSeconds
+  -}}
+{{- else if $refused -}}
+  {{- $headers := dict -}}
+  {{- with $reset -}}
+    {{- $headers = dict "X-Ratelimit-Remaining" (slice "0") "X-Ratelimit-Reset" (slice (string .)) -}}
+  {{- end -}}
+  {{- $result = dict
+    "ok" true
+    "value" (dict "errors" (slice (dict
+      "type" "RATE_LIMIT"
+      "code" "graphql_rate_limit"
+      "message" "API rate limit already exceeded for user ID 1."
+    )))
+    "statusCode" 200
+    "headers" $headers
+    "errorClass" ""
+    "errorMessage" ""
+    "waitHintSeconds" 0
+  -}}
+{{- else -}}
+  {{- if and (eq (printf "%v" (page.Params.github_profile_fixture_withhold | default "")) $request) (gt (len $entries) 0) -}}
+    {{/* The first aliased block, withheld: null, with the error GitHub
+         returns for an entry it cannot resolve. */}}
+    {{- $prefix := dict "GitHubProfilePullRequestCommits" "p" "GitHubProfileHistory" "r" "GitHubProfileCodeRepositories" "c" -}}
+    {{- $alias := printf "%s0" (index $prefix $op) -}}
+    {{- $first := index $entries 0 -}}
+    {{- $value = dict
+      "data" (merge (index $value "data") (dict $alias nil))
+      "errors" (slice (dict
+        "type" "NOT_FOUND"
+        "path" (slice $alias)
+        "message" (printf "Could not resolve to a Repository with the name '%s'." $first.repo)
+      ))
+    -}}
+  {{- end -}}
+  {{- $result = dict
+    "ok" true
+    "value" $value
+    "statusCode" 200
+    "headers" (dict)
+    "errorClass" ""
+    "errorMessage" ""
+    "waitHintSeconds" 0
+  -}}
+{{- end -}}
+{{- return $result -}}

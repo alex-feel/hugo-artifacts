@@ -1,0 +1,39 @@
+{{/*
+  The contribution years the yearly requests ask for, grouped into the
+  requests that carry them.
+
+  The years arrive from the snapshot's contributionYears as JSON numbers
+  (floats), so each goes through a try-wrapped int cast and a value that is
+  not a whole number is skipped. A year before 2005 (GitHub predates no
+  contribution before it) or after the build day's year is skipped too: the
+  window's year is the last block, and it ends on the build day.
+
+  Chunks of four years per request: seven years of totals and calendars were
+  measured at about 3 seconds in one request and seven years of lists at
+  about 5, so four keep each request near 2 to 3 seconds, well inside
+  GitHub's 10-second server limit. The constant shapes requests and limits
+  nothing a reader gets.
+
+  Context expectations:
+  - .years (slice)       contributionYears as the snapshot returned it.
+  - .window (dict)       The github-profile/window.html dict; reads .year.
+
+  Returns: the chunks, oldest first, as github-profile/batches.html returns
+  them: each a dict whose "items" holds at most four integer years in
+  ascending order; an empty slice when no year is usable.
+*/}}
+
+{{- $years := slice -}}
+{{- range .years | default (slice) -}}
+  {{- with try (int .) -}}
+    {{- if not .Err -}}
+      {{- $y := .Value -}}
+      {{- if and (ge $y 2005) (le $y $.window.year) (not (in $years $y)) -}}
+        {{- $years = $years | append $y -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $years = sort $years -}}
+
+{{- return partial "github-profile/batches.html" (dict "items" $years "size" 4) -}}

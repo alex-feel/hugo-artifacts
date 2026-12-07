@@ -1,21 +1,22 @@
 # Hugo github-profile module -- Russian UI strings.
 # Sentence-shaped plural tables receive `count` (form selection) and `formatted` (the
 # locale-grouped number); interpolate `{{ .formatted }}`, never `{{ .count }}`. Bare
-# unit-word tables (calendar_unit, the org_stat_* keys) receive the raw count alone and
-# contain no interpolation.
+# unit-word tables (calendar_unit, the metric_* keys, the org_stat_* keys) receive the
+# count alone and contain no interpolation: the number as the card prints it, so beside
+# a compact number such as 2.2k they receive the value it reads as (2200), whose form
+# differs from the raw count's (2233). The day-ladder tables (days_ago, months_ago,
+# years_ago) receive the raw count and interpolate it as {{ .Count }}.
 
 github_profile_attribution_suffix = "на GitHub"
 github_profile_hireable = "Открыт к предложениям"
-github_profile_metric_commits = "коммитов"
-github_profile_metric_prs = "пул-реквестов (созданных)"
-github_profile_metric_merged_prs = "принятых пул-реквестов"
-github_profile_metric_reviews = "ревью пул-реквестов"
-github_profile_metric_external_repos = "внешних репозиториев"
-github_profile_metric_external_orgs = "организаций"
-github_profile_metric_recent_days = "активных дней за последние 90"
 github_profile_streak_current = "текущая серия"
 github_profile_streak_longest = "самая длинная серия"
-github_profile_calendar_period = "за последние 12 месяцев"
+github_profile_window_year = "за последние 12 месяцев"
+github_profile_window_all = "за все время"
+github_profile_window_sep = ": "
+github_profile_as_of = "по состоянию на"
+github_profile_today = "сегодня"
+github_profile_yesterday = "вчера"
 github_profile_calendar_less = "Меньше"
 github_profile_calendar_more = "Больше"
 github_profile_languages_label = "Языки по объему кода"
@@ -28,6 +29,68 @@ github_profile_socials_label = "Другие площадки"
 github_profile_rank_label = "оценка активности"
 github_profile_sep = ", "
 github_profile_note_sep = " — "
+
+[github_profile_days_ago]
+one = "{{ .Count }} день назад"
+few = "{{ .Count }} дня назад"
+many = "{{ .Count }} дней назад"
+other = "{{ .Count }} дня назад"
+
+[github_profile_months_ago]
+one = "{{ .Count }} месяц назад"
+few = "{{ .Count }} месяца назад"
+many = "{{ .Count }} месяцев назад"
+other = "{{ .Count }} месяца назад"
+
+[github_profile_years_ago]
+one = "{{ .Count }} год назад"
+few = "{{ .Count }} года назад"
+many = "{{ .Count }} лет назад"
+other = "{{ .Count }} года назад"
+
+# "Созданный", never "открытый": in Russian the latter reads as a pull request or
+# issue whose state is open, while the count covers every state.
+[github_profile_metric_commits]
+one = "коммит"
+few = "коммита"
+many = "коммитов"
+other = "коммитов"
+
+[github_profile_metric_prs]
+one = "созданный пул-реквест"
+few = "созданных пул-реквеста"
+many = "созданных пул-реквестов"
+other = "созданных пул-реквестов"
+
+[github_profile_metric_merged_prs]
+one = "принят"
+few = "принято"
+many = "принято"
+other = "принято"
+
+[github_profile_metric_reviews]
+one = "ревью пул-реквестов"
+few = "ревью пул-реквестов"
+many = "ревью пул-реквестов"
+other = "ревью пул-реквестов"
+
+[github_profile_metric_external_repos]
+one = "внешний репозиторий"
+few = "внешних репозитория"
+many = "внешних репозиториев"
+other = "внешних репозиториев"
+
+[github_profile_metric_external_orgs]
+one = "организация"
+few = "организации"
+many = "организаций"
+other = "организаций"
+
+[github_profile_metric_active_days]
+one = "активный день"
+few = "активных дня"
+many = "активных дней"
+other = "активных дней"
 
 [github_profile_member_years]
 one = "{{ .formatted }} год на GitHub"
@@ -72,16 +135,16 @@ many = "коммитов"
 other = "коммитов"
 
 [github_profile_org_stat_prs]
-one = "пул-реквест"
-few = "пул-реквеста"
-many = "пул-реквестов"
-other = "пул-реквестов"
+one = "созданный пул-реквест"
+few = "созданных пул-реквеста"
+many = "созданных пул-реквестов"
+other = "созданных пул-реквестов"
 
 [github_profile_org_stat_issues]
-one = "задача"
-few = "задачи"
-many = "задач"
-other = "задач"
+one = "созданная задача"
+few = "созданные задачи"
+many = "созданных задач"
+other = "созданных задач"
 
 [github_profile_org_stat_reviews]
 one = "ревью"

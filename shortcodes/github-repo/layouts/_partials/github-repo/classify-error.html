@@ -9,9 +9,11 @@
                               nil branch (Hugo returns nil on HTTP 404).
   - .headers (map)            Response headers as exposed by Hugo's responseHeaders
                               option. Each header value is a []string; lookups must
-                              extract index 0. Use the canonical GitHub casing
-                              (X-RateLimit-*, Retry-After) for both request and
-                              lookup -- GitHub returns headers in this exact case.
+                              extract index 0. Hugo keys the map by Go's canonical
+                              spelling of each name, whatever casing GitHub sent:
+                              its X-RateLimit-Remaining and X-RateLimit-Reset arrive
+                              as X-Ratelimit-Remaining and X-Ratelimit-Reset, and
+                              Retry-After as itself, so those are the keys read here.
   - .body (string)            Raw response body, used for best-effort diagnostic
                               extraction (currently surfaced as a short message).
 
@@ -55,7 +57,7 @@
 {{/* Helper: extract first value of a header, returned as string. */}}
 {{- $rateLimitRemaining := "" -}}
 {{- with $headers -}}
-  {{- with index . "X-RateLimit-Remaining" -}}
+  {{- with index . "X-Ratelimit-Remaining" -}}
     {{- with index . 0 -}}
       {{- $rateLimitRemaining = . -}}
     {{- end -}}
@@ -70,7 +72,7 @@
      instead of failing the build. */}}
 {{- $rateLimitReset := 0 -}}
 {{- with $headers -}}
-  {{- with index . "X-RateLimit-Reset" -}}
+  {{- with index . "X-Ratelimit-Reset" -}}
     {{- with index . 0 -}}
       {{- $val := strings.TrimLeft "0" (trim . " \t") -}}
       {{- if $val -}}

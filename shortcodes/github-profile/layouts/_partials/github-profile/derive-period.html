@@ -1,0 +1,111 @@
+{{/*
+  The period the card's numbers cover, the totals over it, and the four
+  by-repository lists of it.
+
+  Under history "year" the period is the 12-month window ending on the build
+  day and everything comes from the snapshot. Under history "all", when every
+  yearly request resolved, the period runs from January 1 of the earliest
+  contribution year to the build day: the totals are the sums of the yearly
+  blocks (the blocks are disjoint, so plain addition is exact) and the lists
+  are every year's lists, oldest first. When a yearly request failed, the
+  card falls back to the 12-month window for every number, and
+  historyEffective says so.
+
+  Context expectations:
+  - .raw (dict)          Return value of github-profile/fetch.html, or its
+                         result in progress once the yearly blocks are in:
+                         fetch.html walks the period's commit lists through
+                         this partial.
+  - .history (string)    "year" or "all", as the shortcode received it.
+
+  Returns a dict:
+  - totals (dict)        issues, prs, reviews and restricted, each an int: the
+                         issues opened, pull requests opened, reviews
+                         submitted and private contributions of the period.
+  - historyEffective (string) "all" when the yearly blocks produced the
+                         numbers, otherwise "year".
+  - lists (dict)         The period's four by-repository lists, keyed commit,
+                         issue, pr and review: a slice each, every year's
+                         entries concatenated under "all".
+  - window (dict)        The github-profile/window.html dict, plus
+                         periodFromDay and periodToDay, the period's first and
+                         last day: equal to fromDay and toDay (the 12-month
+                         window, which the calendar grid always covers) unless
+                         historyEffective is "all".
+*/}}
+
+{{- $raw := .raw -}}
+{{- $cc := index $raw.user "contributionsCollection" | default (dict) -}}
+{{- $window := $raw.window -}}
+{{- $keys := dict
+  "issues" "totalIssueContributions"
+  "prs" "totalPullRequestContributions"
+  "reviews" "totalPullRequestReviewContributions"
+  "restricted" "restrictedContributionsCount"
+-}}
+{{- $listKeys := dict
+  "commit" "commitContributionsByRepository"
+  "issue" "issueContributionsByRepository"
+  "pr" "pullRequestContributionsByRepository"
+  "review" "pullRequestReviewContributionsByRepository"
+-}}
+
+{{- $historyEffective := "year" -}}
+{{- if and (eq .history "all") $raw.yearsOk -}}
+  {{- $historyEffective = "all" -}}
+{{- end -}}
+
+{{- $totals := dict -}}
+{{- $lists := dict -}}
+{{- $periodFromDay := $window.fromDay -}}
+{{- if eq $historyEffective "all" -}}
+  {{/* The yearly blocks, oldest first: alias keys sort as strings, and
+       y2019 < y2020 is chronological for four-digit years. */}}
+  {{- $yearKeys := slice -}}
+  {{- range $k, $v := $raw.yearTotals -}}
+    {{- $yearKeys = $yearKeys | append $k -}}
+  {{- end -}}
+  {{- $yearKeys = sort $yearKeys -}}
+  {{- with $yearKeys -}}
+    {{- $periodFromDay = printf "%s-01-01" (substr (index . 0) 1) -}}
+  {{- end -}}
+  {{- range $name, $key := $keys -}}
+    {{- $sum := 0 -}}
+    {{- range $yearKeys -}}
+      {{- $sum = add $sum (partial "github-profile/to-int.html" (index (index $raw.yearTotals .) $key)) -}}
+    {{- end -}}
+    {{- $totals = merge $totals (dict $name $sum) -}}
+  {{- end -}}
+  {{- range $name, $key := $listKeys -}}
+    {{- $list := slice -}}
+    {{- range $yearKeys -}}
+      {{- with index $raw.yearLists . -}}
+        {{/* Entry by entry: `append` nests a slice of another element type
+             as one element instead of flattening it. */}}
+        {{- range index . $key | default (slice) -}}
+          {{- $list = $list | append . -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $lists = merge $lists (dict $name $list) -}}
+  {{- end -}}
+{{- else -}}
+  {{- range $name, $key := $keys -}}
+    {{- $totals = merge $totals (dict $name (partial "github-profile/to-int.html" (index $cc $key))) -}}
+  {{- end -}}
+  {{- range $name, $key := $listKeys -}}
+    {{- $lists = merge $lists (dict $name (index $cc $key | default (slice))) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $periodToDay := $window.toDay -}}
+{{- if ne $historyEffective "all" -}}
+  {{- $periodFromDay = $window.fromDay -}}
+{{- end -}}
+
+{{- return (dict
+  "totals" $totals
+  "historyEffective" $historyEffective
+  "lists" $lists
+  "window" (merge $window (dict "periodFromDay" $periodFromDay "periodToDay" $periodToDay))
+) -}}

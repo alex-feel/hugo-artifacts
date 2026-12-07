@@ -1,0 +1,169 @@
+{{/*
+  The language byte shares of the languages row, and the person's owned
+  stars (the activity score's stars input, summed over the same owned
+  repository nodes the row reads).
+
+  Context expectations:
+  - .user (map)          .raw.user of github-profile/fetch.html; reads
+                         repositories (owned, non-fork).
+  - .code (dict)         .raw.code of github-profile/fetch.html: the worked-in
+                         repositories' language bytes and denominators.
+  - .commits (dict)      The return value of github-profile/derive-commits.html.
+  - .languageScope (string) "owned" or "worked-in", already normalized by
+                         github-profile/derive.html.
+  - .login (string)      The person's own login.
+
+  Returns a dict:
+  - languages (slice)    At most eight (dict "name" "pct" "bytes"), largest
+                         first; pct is a one-decimal string.
+  - languagesAvailable (bool) The row can be shown: always under "owned";
+                         under "worked-in" only when the commit counts and the
+                         worked-in request are complete.
+  - ownedStars (int)     stargazerCount summed over the owned repositories.
+*/}}
+
+{{- $user := .user -}}
+{{- $languageScope := .languageScope -}}
+
+{{/* The set of repositories this row measures is the languageScope
+     parameter's whole job, and the reason it exists is that the two answers
+     are not close to each other.
+
+     A repository's language byte counts describe the REPOSITORY, not any one
+     person's share of it. Over repositories the person owns, that is a fair
+     approximation of what they wrote. Over repositories they merely touched
+     it is not, and the error is not small: on a real profile, 90.5% of the
+     charted bytes came from repositories the person had never committed to,
+     and the row published 20.7% Go for someone who has never written a line
+     of it -- 22 MB of it arriving from ONE repository they had filed an
+     issue on. The more useful someone is in other people's projects, the
+     less their own chart is about them, and nothing in the output hinted at
+     it.
+
+     So "owned" is the default, and it is what the section's "by code volume"
+     label claims: whole-repository bytes, whole weight, over the person's
+     own non-fork repositories. "worked-in" widens the set to the
+     repositories the person does not own and has own commits in, in the
+     period -- the same commits the headline counts, so a repository entered
+     by an issue or a review alone is absent -- and the section relabels
+     itself and states the period.
+
+     Narrowing WHICH repositories enter the sum does not bound their WEIGHT,
+     and repository-sized weight is the distortion: a 23 MB Go project
+     entered by three pull requests once published a 64% Go row for someone
+     who had never written Go. So every member's bytes are scaled by
+     f = min(own / denominator, 1), where "own" is the person's own commits
+     in the repository in the period and the denominator is the repository's
+     default-branch commits by anyone over the same period. GraphQL exposes no
+     per-LANGUAGE authorship -- this is a per-REPOSITORY ratio, the closest
+     purchasable stand-in. A member with no usable denominator (an empty
+     default branch) is EXCLUDED, never summed unweighted, because that would
+     republish the distortion the ratio exists to remove; and when the commit
+     counts or the worked-in request are incomplete the row is not shown at
+     all, because a row built another way would claim a weighting it does not
+     have. Owned repositories keep weight 1: ownership is the documented basis
+     of the "by code volume" claim.
+
+     Connection node lists have NULLABLE items, and GitHub nulls individual
+     nodes the token cannot see, so every range over a raw node list skips
+     non-map items; the languages EDGE list needs no such guard, because a
+     null edge yields size 0 and an empty name, which the name-and-size filter
+     drops. */}}
+{{- $langBytes := dict -}}
+{{- $ownedNodes := slice -}}
+{{- with index $user "repositories" -}}
+  {{- $ownedNodes = index . "nodes" | default (slice) -}}
+{{- end -}}
+{{- $ownedStars := 0 -}}
+{{- range $ownedNodes -}}
+  {{- if reflect.IsMap . -}}
+    {{- $ownedStars = add $ownedStars (partial "github-profile/to-int.html" (index . "stargazerCount")) -}}
+    {{- with index . "languages" -}}
+      {{- range index . "edges" | default (slice) -}}
+        {{- $size := partial "github-profile/to-int.html" (index . "size") -}}
+        {{- $langName := "" -}}
+        {{- with index . "node" -}}
+          {{- $langName = printf "%v" (or (index . "name") "") -}}
+        {{- end -}}
+        {{- if and $langName (gt $size 0) -}}
+          {{- $langBytes = merge $langBytes (dict $langName (add (index $langBytes $langName | default 0) $size)) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $languagesAvailable := true -}}
+{{- if eq $languageScope "worked-in" -}}
+  {{- $languagesAvailable = and .commits.available .code.requested .code.ok -}}
+  {{- if $languagesAvailable -}}
+    {{- range $repo, $own := .commits.perRepo -}}
+      {{- $member := index $.code.repos $repo -}}
+      {{- if and (gt $own 0) (ne (index (split $repo "/") 0) $.login) (reflect.IsMap $member) -}}
+        {{- $denominator := index $member "denominator" | default 0 -}}
+        {{- if gt $denominator 0 -}}
+          {{/* min caps the ratio at 1: the two counts come from different
+               requests, so a default-branch change or rewritten history can
+               leave the person's count above the branch's without either
+               number being wrong. */}}
+          {{- $f := math.Min 1.0 (math.Div (float $own) (float $denominator)) -}}
+          {{- range index $member "languages" | default (slice) -}}
+            {{- $size := partial "github-profile/to-int.html" (index . "size") -}}
+            {{- $langName := "" -}}
+            {{- with index . "node" -}}
+              {{- $langName = printf "%v" (or (index . "name") "") -}}
+            {{- end -}}
+            {{- $weighted := int (math.Round (math.Mul (float $size) $f)) -}}
+            {{- if and $langName (gt $weighted 0) -}}
+              {{- $langBytes = merge $langBytes (dict $langName (add (index $langBytes $langName | default 0) $weighted)) -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $langBytes = dict -}}
+  {{- end -}}
+{{- end -}}
+{{- $langTotal := 0 -}}
+{{- range $name, $bytes := $langBytes -}}
+  {{- $langTotal = add $langTotal $bytes -}}
+{{- end -}}
+{{- $languages := slice -}}
+{{- if gt $langTotal 0 -}}
+  {{- range $name, $bytes := $langBytes -}}
+    {{/* Share rounded to one decimal place and RENDERED here, once, as a
+         string that carries that decimal whatever the value. A float prints
+         its shortest form, so a share landing on a whole number came out as
+         "1" beside its neighbors' "1.1" and "0.7": invisible to a reader,
+         an exception to the format for anything parsing the row as
+         homogeneous.
+
+         Formatting where the number is DERIVED rather than at each render
+         site is what makes that unrepeatable. One string serves the visible
+         text, the data-pct attribute and the --github-profile-lang-share
+         custom property, so the three can never disagree, and a surface
+         added later inherits the format instead of having to remember it.
+
+         printf and deliberately not lang.FormatPercent: the same string
+         reaches CSS and a data attribute, where a locale's comma decimal
+         separator is invalid in one and unparseable in the other. Exact
+         bytes stay in `bytes` for any consumer that computes rather than
+         displays.
+
+         A share below 0.05% renders "0.0" and the language KEEPS its entry.
+         The row is a measurement, and dropping a measured language because
+         its rounded share reads oddly would quietly curate it; the entry's
+         presence is itself the signal, and a site that would rather hide
+         those can select them exactly -- which only a uniform format makes
+         possible. */}}
+    {{- $pct := printf "%.1f" (math.Div (math.Round (math.Mul (math.Div (float $bytes) (float $langTotal)) 1000)) 10) -}}
+    {{- $languages = $languages | append (dict "name" $name "pct" $pct "bytes" $bytes) -}}
+  {{- end -}}
+  {{- $languages = sort $languages "bytes" "desc" -}}
+  {{- if gt (len $languages) 8 -}}
+    {{- $languages = first 8 $languages -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "languages" $languages "languagesAvailable" $languagesAvailable "ownedStars" $ownedStars) -}}

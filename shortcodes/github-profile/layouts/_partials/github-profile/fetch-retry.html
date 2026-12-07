@@ -1,0 +1,138 @@
+{{/*
+  Runs one GitHub GraphQL request through the module's retry loop and returns
+  the last attempt's result. Every request the module sends to the API goes
+  through here; the avatar copies of avatar="fetch" do not (see avatar.html).
+
+  The machinery is identical to the sibling shortcodes/github-repo module
+  (see its fetch.html for the full rationale): 5 attempts, 30s per-attempt
+  timeout, 10s backoff slack, 120s wall-clock budget per request,
+  per-attempt cache keys so no attempt reads the response cached for an
+  earlier one, early-break on provably-useless error classes, and a host-down
+  circuit breaker (hugo.Store sentinel, tripped only when NO attempt received
+  any HTTP status) so a full API outage costs the build roughly one budget
+  instead of one per request. Constants are intentionally NOT parameters.
+
+  The loop handles TRANSPORT-level failures only. A GraphQL failure arrives
+  as HTTP 200 with a {data, errors} envelope, which is an authoritative API
+  answer a retry within the same build cannot change, so the caller inspects
+  the envelope (github-profile/graphql-envelope.html) once the loop returns.
+
+  This partial does not warn: only the caller knows what a failure omits from
+  the card, so the caller writes the warning.
+
+  Context expectations:
+  - .kind (string)       The request kind, named in the cache key
+                         ("snapshot", "year-totals", "year-lists",
+                         "pull-requests", "pull-request-commits", "history",
+                         "code-repositories").
+  - .body (string)       The JSON request body.
+  - .user (string)       The login the request is about, named in the key.
+  - .day (string)        The build day (github-profile/build-day.html), named
+                         in the key, so every cached response refreshes once
+                         per UTC day: a request whose body never changes -- a
+                         past year's page, a commit page addressed by number --
+                         would otherwise be served from Hugo's cache for as long
+                         as the site's getresource maxAge allows, which is
+                         forever by default, and a pull request merged since
+                         would keep counting as open.
+  - .token (string)      The resolved HUGO_GITHUB_TOKEN value.
+  - .tokenFp (string)    A short digest of the token, named in the key.
+
+  Returns (dict):
+  - .result (dict)          The last attempt's github-profile/fetch-once.html
+                            result; a network-class failure with statusCode 0
+                            when no attempt ran.
+  - .attemptsUsed (int)     How many attempts actually ran.
+  - .hostDownSkipped (bool) True when the circuit breaker was already open,
+                            so no attempt ran at all.
+*/}}
+
+{{- $ctx := . -}}
+
+{{/* Retry constants. Mirrors shortcodes/github-repo exactly. */}}
+{{- $attempts := 5 -}}
+{{- $perAttemptTimeoutSec := 30 -}}
+{{- $perAttemptTimeout := printf "%ds" $perAttemptTimeoutSec -}}
+{{- $backoffSlackSec := 10 -}}
+{{- $attemptReserveSec := add $perAttemptTimeoutSec $backoffSlackSec -}}
+{{- $overallBudgetSec := 120 -}}
+{{/* Gate arithmetic runs on a millisecond clock: integer-second deltas
+     truncate, and a pathological alignment could let a boundary attempt
+     slip past the cap by up to a second. */}}
+{{- $attemptReserveMs := mul $attemptReserveSec 1000 -}}
+{{- $overallBudgetMs := mul $overallBudgetSec 1000 -}}
+
+{{/* Classes no further attempt within this build can change. */}}
+{{- $earlyBreakClasses := slice "primary-rate-limit" "auth" "not-found" -}}
+
+{{/* Host-down circuit-breaker sentinel, shared across every request in the
+     build. Namespaced to this module so it cannot collide with the
+     github-repo sibling when both are imported. */}}
+{{- $hostDownKey := "github-profile:host-down:api.github.com" -}}
+
+{{/* The cache key carries a digest of the request body, because the "key"
+     option REPLACES Hugo's URL+options hash as the key of its file cache,
+     the cache that outlives a build: without the digest,
+     every request of one kind would share a key, and a module update that
+     changes the query shape would keep reading the old-shape cached
+     envelope until the consumer's cache expires. The token fingerprint does
+     the same for a token change, since a GraphQL rejection is a 200 envelope
+     that Hugo's response cache stores as a success. */}}
+{{- $digest := substr (md5 $ctx.body) 0 8 -}}
+
+{{- $result := dict
+  "ok" false
+  "value" nil
+  "statusCode" 0
+  "headers" (dict)
+  "errorClass" "network"
+  "errorMessage" ""
+  "waitHintSeconds" 0
+-}}
+{{- $attemptsUsed := 0 -}}
+{{- $sawResponse := false -}}
+{{- $hostDown := eq (hugo.Store.Get $hostDownKey) true -}}
+{{- $startMs := now.UnixMilli -}}
+{{- range $attempt := seq 1 $attempts -}}
+  {{- if $result.ok -}}
+    {{/* Already succeeded; skip remaining attempts. */}}
+  {{- else if $hostDown -}}
+    {{/* Circuit breaker open: the host never responded to an earlier
+         request this build, so degrade immediately instead of burning
+         another wall-clock budget. */}}
+  {{- else -}}
+    {{- $remainingMs := sub $overallBudgetMs (sub now.UnixMilli $startMs) -}}
+    {{- if lt $remainingMs $attemptReserveMs -}}
+      {{/* The remaining budget cannot fit a full attempt including the
+           deadline-blind backoff slack; stop so the budget stays a hard
+           ceiling. */}}
+    {{- else if and (gt $attempt 1) (in $earlyBreakClasses $result.errorClass) -}}
+      {{/* Provably-useless class; further attempts within this build cannot succeed. */}}
+    {{- else if and (gt $attempt 1) (eq $result.errorClass "secondary-rate-limit") (gt (mul $result.waitHintSeconds 1000) $remainingMs) -}}
+      {{/* Secondary rate-limit reset window exceeds remaining budget. */}}
+    {{- else -}}
+      {{- $cacheKey := printf "github-profile:%s:%s:%s:%s:%s:attempt%d" $ctx.user $ctx.kind $ctx.day $ctx.tokenFp $digest $attempt -}}
+      {{- $result = partial "github-profile/fetch-once.html" (dict
+        "url" "https://api.github.com/graphql"
+        "method" "post"
+        "body" $ctx.body
+        "cacheKey" $cacheKey
+        "token" $ctx.token
+        "timeout" $perAttemptTimeout
+      ) -}}
+      {{- $attemptsUsed = $attempt -}}
+      {{- if ne $result.statusCode 0 -}}
+        {{- $sawResponse = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Trip the circuit breaker only when NO attempt received any HTTP status
+     code -- a host that answered even once (with any status) is reachable,
+     and the problem is then the endpoint or the request, not the host. */}}
+{{- if and (not $hostDown) (not $result.ok) (eq $result.errorClass "network") (eq $result.statusCode 0) (not $sawResponse) -}}
+  {{- hugo.Store.Set $hostDownKey true -}}
+{{- end -}}
+
+{{- return (dict "result" $result "attemptsUsed" $attemptsUsed "hostDownSkipped" $hostDown) -}}

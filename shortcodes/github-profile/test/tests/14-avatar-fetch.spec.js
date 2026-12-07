@@ -13,10 +13,15 @@
 // module alone, succeeding, and rendering the fetched copy is that arm's
 // subject.
 //
-// The two offline builds keep their own arm: the origin login degrades to the
-// identity chip with nothing fetched and nothing logged, which is what lets the
-// page sit in the shared content directory without costing the offline logs
-// their silence.
+// The offline builds keep their own arm: the fixture's seam answers the
+// origin login with an empty avatar URL there, so the identity renders with no
+// image, nothing fetched and nothing logged, which is what lets the page sit in
+// the shared content directory without costing the offline logs their silence.
+//
+// The identity chip the widget degrades to has its subject in the failure
+// build (18-failure-arms.spec.js): a login GitHub does not know, answered with
+// GitHub's not-found envelope and classified by the module's real fetch
+// partial.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
@@ -74,17 +79,22 @@ test('[origin] the build succeeded silently', () => {
 });
 
 for (const build of BUILDS) {
-  test(`[${build.name}] offline, the origin login degrades to the identity chip`, () => {
-    // The seam answers origin-dev only when origin.toml names the origin, so
-    // the offline builds render the zero-API chip: no fetch, no image, no log
-    // line -- which 05-build-log.spec.js is already gating.
+  test(`[${build.name}] offline, the origin login renders its identity with no image`, () => {
+    // The seam names the origin in the avatar URL only when origin.toml sets
+    // it, so the offline builds resolve the profile with an empty avatar URL:
+    // the identity renders, no avatar element, nothing fetched, no log line --
+    // which 05-build-log.spec.js is already gating.
     const widget = element(page(build.dir, PAGE), 'github-profile');
     assert.ok(widget, 'the avatar-fetch page renders the widget');
-    assert.ok(
-      widget.classes.includes('github-profile--degraded'),
-      'the widget carries the degraded modifier',
+    assert.ok(!widget.classes.includes('github-profile--degraded'), 'the profile resolved');
+    assert.equal(attrValue(widget.openTag, 'data-api-ok'), 'true');
+    const section = element(widget.inner, 'github-profile__section--identity');
+    assert.ok(section, 'the identity section renders');
+    assert.deepEqual(
+      elementsByClass(section.inner, 'github-profile__avatar'),
+      [],
+      'with no avatar element at all',
     );
-    assert.equal(attrValue(widget.openTag, 'data-state'), 'not-found');
     assert.ok(!widget.outer.includes('<img'), 'nothing offline may render an image');
   });
 }

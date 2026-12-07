@@ -9,7 +9,7 @@
 // wrapping the generic organization glyph, never a broken image), and the
 // avatar="none" baseline stays image-free.
 //
-// The rollup's open-fixture row is the deliberate proof of derive.html's
+// The rollup's open-fixture row is the deliberate proof of derive-rollup.html's
 // fill-from-a-later-list guard: the canned commit list -- the FIRST list the
 // rollup grouping walks -- carries no avatarUrl on either open-fixture
 // owner, so the row can only show o/12 if a later list's occurrence filled
@@ -31,8 +31,10 @@ const MEMBERSHIP_AVATARS = new Map([
 const ROLLUP_AVATARS = new Map([
   ['fixture-labs', 'https://avatars.fixture.example/o/11?s=64'],
   ['open-fixture', 'https://avatars.fixture.example/o/12?s=64'],
-  ['another-org', 'https://avatars.fixture.example/o/13?s=64'],
+  ['mega-org', 'https://avatars.fixture.example/o/14?s=64'],
   ['solo-maintainer', ''],
+  ['another-org', 'https://avatars.fixture.example/o/13?s=64'],
+  ['issue-only-org', 'https://avatars.fixture.example/o/15?s=64'],
 ]);
 
 // The avatar element inside a name anchor: the img, or the placeholder span
