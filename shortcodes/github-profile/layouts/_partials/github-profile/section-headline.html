@@ -4,7 +4,7 @@
   commits (when the count is complete), the pull requests they opened, how
   many of those were merged (when the merged-prs parameter asks and every
   pull-request page resolved), the external repositories and organizations
-  contributed to, the active days, the activity score (when computed), and
+  contributed to (when the footprint is complete), the active days, the activity score (when computed), and
   the private-contributions note. A number whose request failed is omitted,
   never replaced. Every metric carries the raw integer in data-raw so sites
   can restyle, sort, or announce it.
@@ -60,13 +60,13 @@
   <span class="github-profile__metric" data-metric="prs-merged" data-raw="{{ $d.commits.merged }}">
     <span class="github-profile__metric-value">{{ $merged := partial "github-profile/compact-count.html" (dict "count" $d.commits.merged "key" "github_profile_metric_merged_prs" "one" "merged" "other" "merged") }}{{ $merged.value }}</span> <span class="github-profile__metric-label">{{ $merged.unit }}</span></span>
   {{- end -}}
-  {{- if gt $d.externalRepos 0 -}}
+  {{- if and $d.footprintAvailable (gt $d.externalRepos 0) -}}
   <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="external-repos" data-raw="{{ $d.externalRepos }}">
     {{- partial "github-profile/icon.html" (dict "name" "repo" "class" "github-profile__icon") }}
     <span class="github-profile__metric-value">{{ $repos := partial "github-profile/compact-count.html" (dict "count" $d.externalRepos "key" "github_profile_metric_external_repos" "one" "external repository" "other" "external repositories") }}{{ $repos.value }}</span> <span class="github-profile__metric-label">{{ $repos.unit }}</span></span>
   {{- end -}}
-  {{- if gt $d.externalOrgs 0 -}}
+  {{- if and $d.footprintAvailable (gt $d.externalOrgs 0) -}}
   <span class="github-profile__sep">{{ $sep }}</span>
   <span class="github-profile__metric" data-metric="external-orgs" data-raw="{{ $d.externalOrgs }}">
     {{- partial "github-profile/icon.html" (dict "name" "org" "class" "github-profile__icon") }}

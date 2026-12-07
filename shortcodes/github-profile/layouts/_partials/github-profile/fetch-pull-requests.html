@@ -33,6 +33,9 @@
   - .apiLogin (string)   The login the snapshot returned.
   - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
   - .position (text.Position) The shortcode call position, for the warnings.
+  - .commitOnly (slice)  github-profile/commit-only-repos.html over the
+                         period, so each warning names the footprint exactly
+                         when the card omits it.
 
   Returns (dict):
   - .failed (bool)       A request failed after its retries; nothing was sent
@@ -47,7 +50,7 @@
 */}}
 
 {{- $ctx := . -}}
-{{- $req := dict "login" .login "apiLogin" .apiLogin "token" .token "tokenFp" .tokenFp "day" .day "position" .position -}}
+{{- $req := dict "login" .login "apiLogin" .apiLogin "token" .token "tokenFp" .tokenFp "day" .day "position" .position "commitOnly" .commitOnly -}}
 {{- $records := slice -}}
 {{- $failed := false -}}
 {{- $pagesOk := true -}}
@@ -132,16 +135,18 @@
       ) -}}
       {{- if not $res.answered -}}
         {{- $failed = true -}}
+        {{- $footprint := partial "github-profile/footprint-omission.html" (dict "commitOnly" $ctx.commitOnly "all" true) -}}
         {{- if $res.hostDown -}}
-          {{- warnf "[github-profile] Skipping commit page %d of %d pull request(s) (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row. See %s" $k (len $names) (delimit $names ", ") $ctx.login $ctx.position -}}
+          {{- warnf "[github-profile] Skipping commit page %d of %d pull request(s) (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting every commit count, %sthe activity score and the worked-in language row. See %s" $k (len $names) (delimit $names ", ") $ctx.login $footprint.clause $ctx.position -}}
         {{- else -}}
-          {{- warnf "[github-profile] Failed to fetch commit page %d of %d pull request(s) (%s) for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row. See %s" $k (len $names) (delimit $names ", ") $ctx.login $res.attempts $res.errorClass $res.statusCode $res.message $ctx.position -}}
+          {{- warnf "[github-profile] Failed to fetch commit page %d of %d pull request(s) (%s) for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Skipping the remaining work requests and omitting every commit count, %sthe activity score and the worked-in language row. See %s" $k (len $names) (delimit $names ", ") $ctx.login $res.attempts $res.errorClass $res.statusCode $res.message $footprint.clause $ctx.position -}}
         {{- end -}}
         {{- break -}}
       {{- end -}}
       {{/* Decode by alias index: p<j> answers $batch.items position j. */}}
       {{- $updates := dict -}}
       {{- $nulled := slice -}}
+      {{- $nulledRepos := slice -}}
       {{- $nulledOwners := slice -}}
       {{- range $j, $i := $batch.items -}}
         {{- $r := index $records $i -}}
@@ -169,6 +174,7 @@
         {{- else -}}
           {{- $updates = merge $updates (dict (string $i) (merge $r (dict "more" false))) -}}
           {{- $nulled = $nulled | append (printf "%s#%d" $r.repo $r.number) -}}
+          {{- $nulledRepos = $nulledRepos | append $r.repo -}}
           {{- $withheld = $withheld | append $r.repo -}}
           {{- if not (in $nulledOwners $r.owner) -}}
             {{- $nulledOwners = $nulledOwners | append $r.owner -}}
@@ -176,7 +182,8 @@
         {{- end -}}
       {{- end -}}
       {{- if gt (len $nulled) 0 -}}
-        {{- warnf "[github-profile] GitHub withheld %d of %d entries (%s) in the pull-request commit request for user %q (message: %q). Omitting the commit counts of %s, the headline commit count, the activity score and the worked-in language row. See %s" (len $nulled) (len $names) (delimit $nulled ", ") $ctx.login ($res.message | default "no error detail") (delimit $nulledOwners ", ") $ctx.position -}}
+        {{- $footprint := partial "github-profile/footprint-omission.html" (dict "commitOnly" $ctx.commitOnly "all" false "repos" $nulledRepos) -}}
+        {{- warnf "[github-profile] GitHub withheld %d of %d entries (%s) in the pull-request commit request for user %q (message: %q). Omitting the commit counts of %s, the headline commit count, %sthe activity score and the worked-in language row. See %s" (len $nulled) (len $names) (delimit $nulled ", ") $ctx.login ($res.message | default "no error detail") (delimit $nulledOwners ", ") $footprint.clause $ctx.position -}}
       {{- end -}}
       {{- $next := slice -}}
       {{- range $i, $r := $records -}}

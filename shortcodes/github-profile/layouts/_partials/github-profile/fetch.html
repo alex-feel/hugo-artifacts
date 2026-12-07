@@ -199,13 +199,13 @@
     {{/* The periods and the repositories: every contribution year and the
          repositories of every year's commit list under history "all"; the
          12-month window and the snapshot's commit list otherwise, the
-         fallback included. */}}
+         fallback included. The lists come from the partial that gives the
+         card its period, so the requests walk exactly the repositories the
+         card counts. */}}
     {{- $chains := slice (dict "from" $window.from "to" $window.to "label" "last 12 months") -}}
-    {{- $commitLists := slice (dict "list" (index $cc "commitContributionsByRepository")) -}}
     {{- $since := $window.from -}}
     {{- if $allTime -}}
       {{- $chains = slice -}}
-      {{- $commitLists = slice -}}
       {{- $since = "" -}}
       {{- range $years -}}
         {{- $to := printf "%d-12-31T23:59:59Z" . -}}
@@ -213,19 +213,21 @@
           {{- $to = $window.to -}}
         {{- end -}}
         {{- $chains = $chains | append (dict "from" (printf "%d-01-01T00:00:00Z" .) "to" $to "label" (printf "year %d" .)) -}}
-        {{- $commitLists = $commitLists | append (dict "list" (index (index $result.yearLists (printf "y%d" .)) "commitContributionsByRepository")) -}}
       {{- end -}}
     {{- end -}}
+    {{- $lists := (partial "github-profile/derive-period.html" (dict "raw" $result "history" $history)).lists -}}
     {{- $repos := slice -}}
-    {{- range $commitLists -}}
-      {{- range .list | default (slice) -}}
-        {{- with index . "repository" -}}
-          {{- with index . "nameWithOwner" -}}
-            {{- $repos = $repos | append (printf "%v" .) -}}
-          {{- end -}}
+    {{- range index $lists "commit" -}}
+      {{- with index . "repository" -}}
+        {{- with index . "nameWithOwner" -}}
+          {{- $repos = $repos | append (printf "%v" .) -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
+    {{/* The repositories whose place in the footprint rests on their commit
+         counts alone, so a work request's warning names the footprint
+         exactly when its failure or withheld entry makes the card omit it. */}}
+    {{- $work = merge $work (dict "commitOnly" (partial "github-profile/commit-only-repos.html" (dict "lists" $lists "login" $apiLogin))) -}}
 
     {{- $prs := partial "github-profile/fetch-pull-requests.html" (merge $work (dict "chains" $chains)) -}}
     {{- $workResult := dict

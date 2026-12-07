@@ -42,6 +42,9 @@
   - .apiLogin (string)   The login the snapshot returned.
   - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
   - .position (text.Position) The shortcode call position, for the warnings.
+  - .commitOnly (slice)  github-profile/commit-only-repos.html over the
+                         period, so each warning names the footprint exactly
+                         when the card omits it.
 
   Returns (dict):
   - .failed (bool)       A request failed after its retries.
@@ -51,7 +54,7 @@
 */}}
 
 {{- $ctx := . -}}
-{{- $base := dict "uid" .uid "since" .since "until" .until "login" .login "apiLogin" .apiLogin "token" .token "tokenFp" .tokenFp "day" .day "position" .position -}}
+{{- $base := dict "uid" .uid "since" .since "until" .until "login" .login "apiLogin" .apiLogin "token" .token "tokenFp" .tokenFp "day" .day "position" .position "commitOnly" .commitOnly -}}
 
 {{- $names := slice -}}
 {{- $state := dict -}}

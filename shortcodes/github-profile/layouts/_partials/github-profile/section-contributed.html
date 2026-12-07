@@ -7,14 +7,16 @@
   stat carries data-window="current" and the as-of label after its count.
   Capped at the most starred N (the contributed-limit parameter, 12 by
   default), with the period's distinct repositories in data-total and a
-  visible remainder note when the list renders fewer than that.
+  visible remainder note when the list renders fewer than that. When a
+  commit count the membership rests on is incomplete, the section is
+  omitted (github-profile/derive-repos.html).
 
   Context: the render.html context dict (.d carries the normalized data).
 */}}
 
 {{- $d := .d -}}
 {{- $asOf := .asOf -}}
-{{- if gt (len $d.contributed) 0 -}}
+{{- if and $d.footprintAvailable (gt (len $d.contributed) 0) -}}
 <section class="github-profile__section github-profile__section--contributed">
   {{- partial "github-profile/section-title.html" (dict "token" "contributed" "key" "github_profile_contributed_label" "fallback" "Contributes to") }}
   {{ partial "github-profile/window-statement.html" (dict "scope" $d.historyEffective "from" $d.window.periodFromDay "to" $d.window.periodToDay "tag" "p" "class" "") }}

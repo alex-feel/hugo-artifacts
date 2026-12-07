@@ -19,7 +19,9 @@
       "No share lands on an exact half at the rounding step: Hugo's math.Round rounds a half away from zero while several other languages round it to even, so a value on x.x5 would encode one tie-break as an expected string.",
       "Every value here is static. The only build-varying field the module derives from it is tenureYears, which grows with the wall clock because it is measured from createdAt to now.",
       "fixture-prolific is the profile whose counts pass 1000 (2233 commits, 1021 pull requests opened, 1001 of them merged, 1101 issues, 2233 reviews), so a Russian card prints compact numbers (2.2k, 1k, 1.1k) whose raw last digits would select a different plural form than the number as printed. Its pull-request page is abbreviated like the others (a totalCount of 1021 over its merged pull requests alone, which carry no commits), and two shorthands keep it short: the seam expands its pull-request page's nodes, a count and one node, into 1001 copies of that node, and its history page's nodes, the number 2233, into that many commits tied to no pull request.",
-      "fixture-landed is the profile whose commit list names a repository it created nothing in during the period: relic-org/relic's one commit that landed in the window belongs to a pull request of theirs opened before the window, so it counts with no pull request of the period and its history skips it, while landed-org/active holds one direct push. Its card therefore shows one commit, one external repository and one organization, the rollup holds landed-org alone, and the contributed list names landed-org/active alone; counting the commit list's repositories as they come would show two of each."
+      "fixture-landed is the profile whose commit list names a repository it created nothing in during the period: relic-org/relic's one commit that landed in the window belongs to a pull request of theirs opened before the window, so it counts with no pull request of the period and its history skips it, while landed-org/active holds one direct push. Its card therefore shows one commit, one external repository and one organization, the rollup holds landed-org alone, and the contributed list names landed-org/active alone; counting the commit list's repositories as they come would show two of each.",
+      "fixture-mixed is the profile whose footprint rests on commit counts that a failure can leave incomplete: its commit list names mixed-org/kept (one direct push) and mixed-org/paged (101 direct pushes over two history pages, the second at h-paged-1), neither on any other list, beside mixed-org/relic, whose one commit that landed in the period belongs to a pull request of theirs opened before it, so it holds none of their commits in the period and belongs nowhere; its issue and pull-request lists name other-org/tracker, where pull request #5 holds 101 commits over two commit pages (the second at c-5-1), two of them the person's own in the abbreviated pages. Its card shows 104 commits, one pull request opened, three external repositories and two organizations. When its pull-request page, the second commit page of #5 or the second history page of mixed-org/paged fails, or GitHub withholds mixed-org/kept, nobody can tell whether the two commit-only repositories belong to the footprint, so the external repositories, the organizations and the contributed list are omitted together, other-org/tracker included, while counting the repositories already decided would show a smaller footprint. When GitHub withholds the second commit page of #5 instead, only other-org/tracker's commit count is incomplete, and that repository belongs through its issue and pull request anyway, so the footprint stays whole.",
+      "fixture-own is the profile whose only commit-list repository on no other list is the person's own (fixture-own/dotfiles, one direct push), beside own-org/lib, where they opened and merged pull request #1. Their own repository never belongs to the external footprint, so when the history request fails, the footprint -- own-org/lib and own-org -- stays whole: no external repository rests on an incomplete commit count."
     ]
   },
   "responses": {
@@ -2814,6 +2816,375 @@
             }
           }
         }
+      },
+      "fixture-mixed": {
+        "data": {
+          "core": {
+            "login": "fixture-mixed",
+            "id": "MDQ6VXNlcjk5OTc=",
+            "databaseId": 9997,
+            "name": "Fixture Mixed",
+            "bio": null,
+            "company": null,
+            "location": null,
+            "pronouns": null,
+            "websiteUrl": null,
+            "avatarUrl": "https://avatars.fixture.example/u/9997?v=4",
+            "url": "https://github.com/fixture-mixed",
+            "createdAt": "2020-06-01T00:00:00Z",
+            "isHireable": false,
+            "status": null,
+            "followers": {
+              "totalCount": 0
+            },
+            "following": {
+              "totalCount": 0
+            },
+            "socialAccounts": {
+              "nodes": []
+            },
+            "organizations": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "pinnedItems": {
+              "nodes": []
+            },
+            "repositories": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "contributionsCollection": {
+              "totalIssueContributions": 1,
+              "totalPullRequestContributions": 1,
+              "totalPullRequestReviewContributions": 0,
+              "restrictedContributionsCount": 0,
+              "contributionYears": [2025],
+              "contributionCalendar": {
+                "totalContributions": 0,
+                "weeks": [
+                  {
+                    "contributionDays": [
+                      {
+                        "date": "2025-03-02",
+                        "weekday": 0,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-03",
+                        "weekday": 1,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-04",
+                        "weekday": 2,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-05",
+                        "weekday": 3,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-06",
+                        "weekday": 4,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-07",
+                        "weekday": 5,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-08",
+                        "weekday": 6,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "byRepo": {
+            "contributionsCollection": {
+              "commitContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "mixed-org/kept",
+                    "description": "Repository mixed-org/kept.",
+                    "url": "https://github.com/mixed-org/kept",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "mixed-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/33?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                },
+                {
+                  "repository": {
+                    "nameWithOwner": "mixed-org/paged",
+                    "description": "Repository mixed-org/paged.",
+                    "url": "https://github.com/mixed-org/paged",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "mixed-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/33?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 101
+                  }
+                },
+                {
+                  "repository": {
+                    "nameWithOwner": "mixed-org/relic",
+                    "description": "Repository mixed-org/relic.",
+                    "url": "https://github.com/mixed-org/relic",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "mixed-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/33?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "issueContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "other-org/tracker",
+                    "description": "Repository other-org/tracker.",
+                    "url": "https://github.com/other-org/tracker",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Python"
+                    },
+                    "owner": {
+                      "login": "other-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/34?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "pullRequestContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "other-org/tracker",
+                    "description": "Repository other-org/tracker.",
+                    "url": "https://github.com/other-org/tracker",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Python"
+                    },
+                    "owner": {
+                      "login": "other-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/34?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "pullRequestReviewContributionsByRepository": []
+            }
+          }
+        }
+      },
+      "fixture-own": {
+        "data": {
+          "core": {
+            "login": "fixture-own",
+            "id": "MDQ6VXNlcjk5OTY=",
+            "databaseId": 9996,
+            "name": "Fixture Own",
+            "bio": null,
+            "company": null,
+            "location": null,
+            "pronouns": null,
+            "websiteUrl": null,
+            "avatarUrl": "https://avatars.fixture.example/u/9996?v=4",
+            "url": "https://github.com/fixture-own",
+            "createdAt": "2020-06-01T00:00:00Z",
+            "isHireable": false,
+            "status": null,
+            "followers": {
+              "totalCount": 0
+            },
+            "following": {
+              "totalCount": 0
+            },
+            "socialAccounts": {
+              "nodes": []
+            },
+            "organizations": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "pinnedItems": {
+              "nodes": []
+            },
+            "repositories": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "contributionsCollection": {
+              "totalIssueContributions": 0,
+              "totalPullRequestContributions": 1,
+              "totalPullRequestReviewContributions": 0,
+              "restrictedContributionsCount": 0,
+              "contributionYears": [2025],
+              "contributionCalendar": {
+                "totalContributions": 0,
+                "weeks": [
+                  {
+                    "contributionDays": [
+                      {
+                        "date": "2025-03-02",
+                        "weekday": 0,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-03",
+                        "weekday": 1,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-04",
+                        "weekday": 2,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-05",
+                        "weekday": 3,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-06",
+                        "weekday": 4,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-07",
+                        "weekday": 5,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-08",
+                        "weekday": 6,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "byRepo": {
+            "contributionsCollection": {
+              "commitContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "fixture-own/dotfiles",
+                    "description": "Repository fixture-own/dotfiles.",
+                    "url": "https://github.com/fixture-own/dotfiles",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "fixture-own",
+                      "__typename": "User",
+                      "avatarUrl": "https://avatars.fixture.example/u/9996?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                },
+                {
+                  "repository": {
+                    "nameWithOwner": "own-org/lib",
+                    "description": "Repository own-org/lib.",
+                    "url": "https://github.com/own-org/lib",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "own-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/35?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "issueContributionsByRepository": [],
+              "pullRequestContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "own-org/lib",
+                    "description": "Repository own-org/lib.",
+                    "url": "https://github.com/own-org/lib",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "own-org",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/35?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "pullRequestReviewContributionsByRepository": []
+            }
+          }
+        }
       }
     },
     "yearTotals": {
@@ -4612,6 +4983,112 @@
             }
           }
         }
+      },
+      "fixture-mixed": {
+        "window": {
+          "": {
+            "data": {
+              "user": {
+                "contributionsCollection": {
+                  "pullRequestContributions": {
+                    "totalCount": 1,
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "pr-end"
+                    },
+                    "nodes": [
+                      {
+                        "pullRequest": {
+                          "number": 5,
+                          "merged": false,
+                          "repository": {
+                            "nameWithOwner": "other-org/tracker",
+                            "owner": {
+                              "login": "other-org",
+                              "__typename": "Organization"
+                            }
+                          },
+                          "commits": {
+                            "totalCount": 101,
+                            "pageInfo": {
+                              "hasNextPage": true,
+                              "endCursor": "c-5-1"
+                            },
+                            "nodes": [
+                              {
+                                "commit": {
+                                  "oid": "a770f175e0e7a8cb6f52279e24832fe696489886",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-mixed"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "fixture-own": {
+        "window": {
+          "": {
+            "data": {
+              "user": {
+                "contributionsCollection": {
+                  "pullRequestContributions": {
+                    "totalCount": 1,
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "pr-end"
+                    },
+                    "nodes": [
+                      {
+                        "pullRequest": {
+                          "number": 1,
+                          "merged": true,
+                          "repository": {
+                            "nameWithOwner": "own-org/lib",
+                            "owner": {
+                              "login": "own-org",
+                              "__typename": "Organization"
+                            }
+                          },
+                          "commits": {
+                            "totalCount": 1,
+                            "pageInfo": {
+                              "hasNextPage": false,
+                              "endCursor": "c-1-end"
+                            },
+                            "nodes": [
+                              {
+                                "commit": {
+                                  "oid": "657b22ddf7587074a3cf06eeaf6248e1856cdd1d",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-own"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "pullRequestCommits": {
@@ -4650,6 +5127,30 @@
                     "author": {
                       "user": {
                         "login": "other-b"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "other-org/tracker#5": {
+        "c-5-1": {
+          "pullRequest": {
+            "commits": {
+              "pageInfo": {
+                "hasNextPage": false,
+                "endCursor": "c-5-2"
+              },
+              "nodes": [
+                {
+                  "commit": {
+                    "oid": "c631d29078b065c938cd1d19ffd3da1a45529704",
+                    "author": {
+                      "user": {
+                        "login": "fixture-mixed"
                       }
                     }
                   }
@@ -5265,6 +5766,136 @@
                           {
                             "author": {
                               "login": "fixture-landed"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "mixed-org/kept": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 1,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": 1
+                }
+              }
+            }
+          }
+        },
+        "mixed-org/paged": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 101,
+                  "pageInfo": {
+                    "hasNextPage": true,
+                    "endCursor": "h-paged-1"
+                  },
+                  "nodes": 100
+                }
+              }
+            }
+          },
+          "h-paged-1": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 101,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": 1
+                }
+              }
+            }
+          }
+        },
+        "mixed-org/relic": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 1,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "a42835a69675ce2d868879de159a404e7a33d698",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "fixture-mixed"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "fixture-own/dotfiles": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 1,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "46008c0cd96751293e8b0d4e85b26afa3d39c688",
+                      "associatedPullRequests": {
+                        "totalCount": 0,
+                        "nodes": []
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "own-org/lib": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 1,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "657b22ddf7587074a3cf06eeaf6248e1856cdd1d",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "fixture-own"
                             }
                           }
                         ]

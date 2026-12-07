@@ -92,11 +92,11 @@
       {{- $merged := partial "github-profile/compact-count.html" (dict "count" $d.commits.merged "key" "github_profile_metric_merged_prs" "one" "merged" "other" "merged") -}}
       {{- $parts = $parts | append (printf "%s %s" $merged.value $merged.unit) -}}
     {{- end -}}
-    {{- if gt $d.externalRepos 0 -}}
+    {{- if and $d.footprintAvailable (gt $d.externalRepos 0) -}}
       {{- $repos := partial "github-profile/compact-count.html" (dict "count" $d.externalRepos "key" "github_profile_metric_external_repos" "one" "external repository" "other" "external repositories") -}}
       {{- $parts = $parts | append (printf "%s %s" $repos.value $repos.unit) -}}
     {{- end -}}
-    {{- if gt $d.externalOrgs 0 -}}
+    {{- if and $d.footprintAvailable (gt $d.externalOrgs 0) -}}
       {{- $orgs := partial "github-profile/compact-count.html" (dict "count" $d.externalOrgs "key" "github_profile_metric_external_orgs" "one" "organization" "other" "organizations") -}}
       {{- $parts = $parts | append (printf "%s %s" $orgs.value $orgs.unit) -}}
     {{- end -}}

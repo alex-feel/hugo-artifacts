@@ -19,6 +19,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FAILURE_BUILD,
+  FAILURE_PAGES,
   attrValue,
   citations,
   element,
@@ -201,7 +202,12 @@ test('[failure] a failed pull-request chain stops the later chains', () => {
 });
 
 test('[failure] a failed history request among two stops the second', () => {
-  assert.equal(metrics(at('history-batches')).commits, undefined);
+  const m = metrics(at('history-batches'));
+  assert.equal(m.commits, undefined);
+  // Every repository of fixture-wide is on its commit list alone, so the
+  // failure leaves each one's place in the footprint unknown.
+  assert.equal(m['external-repos'], undefined, 'no footprint');
+  assert.equal(m['external-orgs'], undefined);
   // The failing key also matches the second request (one repository), so a
   // second warning here would mean it was still sent.
   const warnings = warningsOf('history-batches');
@@ -303,7 +309,10 @@ test('[failure] a refused history request omits every commit-derived number, eve
 });
 
 test('[failure] a refused history request among two stops the second', () => {
-  assert.equal(metrics(at('history-batches-refused')).commits, undefined);
+  const m = metrics(at('history-batches-refused'));
+  assert.equal(m.commits, undefined);
+  assert.equal(m['external-repos'], undefined, 'no footprint');
+  assert.equal(m['external-orgs'], undefined);
   // The refusing key also matches the second request (one repository), so a
   // second warning here would mean it was still sent.
   const warnings = warningsOf('history-batches-refused');
@@ -335,4 +344,153 @@ test('[failure] a refused profile request degrades to the chip and names the rat
   assert.ok(widget.classes.includes('github-profile--degraded'));
   assert.equal(attrValue(widget.openTag, 'data-state'), 'primary-rate-limit');
   assert.ok(element(widget.inner, 'github-profile__degraded-chip'));
+});
+
+// The external footprint holds a repository GitHub lists only for the person's
+// commits when their own commits there in the period are above zero. When a
+// failed or withheld work request leaves such a count incomplete, nobody can
+// tell whether the repository belongs, so the external repositories, the
+// organizations and the contributed list are omitted together; counting only
+// the repositories already decided would publish a smaller footprint as if it
+// were the whole one.
+
+const MIXED_TWELVE_MONTHS =
+  '[github.com/fixture-mixed](https://github.com/fixture-mixed) (last 12 months): ';
+
+function assertNoFootprint(html) {
+  const m = metrics(html);
+  assert.equal(m.commits, undefined, 'no commit count');
+  assert.equal(m.prs, 1, 'pull requests opened still render');
+  assert.equal(m['external-repos'], undefined, 'no external repositories');
+  assert.equal(m['external-orgs'], undefined, 'no organizations');
+  assert.equal(element(html, 'github-profile__section--contributed'), null, 'no contributed list');
+  const card = element(html, 'github-profile').outer;
+  for (const repo of [
+    'mixed-org/kept',
+    'mixed-org/paged',
+    'mixed-org/relic',
+    'other-org/tracker',
+  ]) {
+    assert.ok(!card.includes(repo), `${repo} appears nowhere on the card`);
+  }
+}
+
+test('[failure] a failed request behind a commit-only repository omits the whole footprint', () => {
+  // mixed-org/paged's second history page fails after both commit-list
+  // repositories answered their first; other-org/tracker, decided by its
+  // issue, goes with the rest.
+  assertNoFootprint(at('mixed-history'));
+  assert.deepEqual(citations(FAILURE_BUILD.dir, 'mixed-history/index.md', 'fixture-mixed'), [
+    `${MIXED_TWELVE_MONTHS}1 pull request opened, 0 active days`,
+  ]);
+});
+
+test('[failure] a failed pull-request page or commit page behind commit-only repositories omits the whole footprint', () => {
+  // No history request follows either failure (the pages forbid them), so
+  // neither commit-only repository is ever decided.
+  assertNoFootprint(at('mixed-pr-page'));
+  assertNoFootprint(at('mixed-pr-commits'));
+});
+
+test('[failure] a withheld repository the footprint holds without commits keeps it whole', () => {
+  // GitHub withholds the second commit page of other-org/tracker#5, so that
+  // repository's commits and the headline count are omitted; other-org/tracker
+  // belongs through its issue and pull request anyway, and the history pages
+  // decide the two commit-only repositories.
+  const html = at('mixed-pr-commits-withheld');
+  const m = metrics(html);
+  assert.equal(m.commits, undefined, 'the headline commit count is incomplete');
+  assert.equal(m['external-repos'], 3);
+  assert.equal(m['external-orgs'], 2);
+  const contributed = element(html, 'github-profile__contributed');
+  assert.equal(attrValue(contributed.openTag, 'data-total'), '3');
+});
+
+test("[failure] a failure keeps the footprint when the only commit-only repository is the person's own", () => {
+  // fixture-own/dotfiles is on no list but the commit list, and its count is
+  // unknown once the history request fails, but the person's own repository
+  // never belongs to the external footprint; own-org/lib belongs through its
+  // pull request.
+  const html = at('own-history');
+  const m = metrics(html);
+  assert.equal(m.commits, undefined, 'no commit count');
+  assert.equal(m['external-repos'], 1);
+  assert.equal(m['external-orgs'], 1);
+  const contributed = element(html, 'github-profile__contributed');
+  assert.equal(attrValue(contributed.openTag, 'data-total'), '1');
+  assert.ok(contributed.inner.includes('own-org/lib'));
+});
+
+test('[failure] a withheld commit-only repository omits the whole footprint', () => {
+  // mixed-org/kept is withheld while mixed-org/paged answers all 101 of its
+  // commits, so two of the three repositories are decided and one is not.
+  assertNoFootprint(at('mixed-withheld'));
+});
+
+test('[failure] a failure keeps the footprint when every commit-list repository is on another list', () => {
+  // fixture-dev's commit-list repositories all carry a pull request opened in
+  // the period, so none rests on a commit count, and every failure leaves its
+  // footprint whole.
+  for (const name of [
+    'pr-page',
+    'history',
+    'pr-commits',
+    'withheld',
+    'pr-page-refused',
+    'history-refused',
+    'pr-commits-refused',
+  ]) {
+    const m = metrics(at(name));
+    assert.equal(m['external-repos'], 8, `${name}: external repositories`);
+    assert.equal(m['external-orgs'], 5, `${name}: organizations`);
+  }
+});
+
+test('[failure] a warning names the footprint exactly when the card omits it', () => {
+  const named = 'the external repositories and organizations, the contributed list';
+  const omitting = [];
+  const keeping = [];
+  for (const name of FAILURE_PAGES) {
+    const html = at(name);
+    if (element(html, 'github-profile__section--headline') === null) continue;
+    const file = name.startsWith('ru/') ? `${name.slice(3)}.ru` : name;
+    const warnings = warningsOf(file);
+    assert.equal(warnings.length, 1, `${name}: one warning`);
+    const names = warnings[0].includes(named);
+    const omitted = metrics(html)['external-repos'] === undefined;
+    assert.equal(
+      names,
+      omitted,
+      `${name}: the warning names the footprint (${names}), the card omits it (${omitted})`,
+    );
+    (names ? omitting : keeping).push(name);
+  }
+  // Both sides carry subjects: the pages whose footprint rests on a commit
+  // count the failure left incomplete (or on lists GitHub withheld), and the
+  // pages whose footprint survives the failure.
+  assert.deepEqual(omitting, [
+    'history-batches',
+    'restricted',
+    'ru/restricted',
+    'history-batches-refused',
+    'mixed-history',
+    'mixed-withheld',
+    'mixed-pr-page',
+    'mixed-pr-commits',
+  ]);
+  assert.deepEqual(keeping, [
+    'pr-page',
+    'history',
+    'pr-commits',
+    'languages',
+    'withheld',
+    'years',
+    'pr-chain',
+    'history-refused',
+    'pr-commits-refused',
+    'languages-refused',
+    'pr-page-refused',
+    'mixed-pr-commits-withheld',
+    'own-history',
+  ]);
 });

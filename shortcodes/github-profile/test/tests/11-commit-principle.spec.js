@@ -26,6 +26,8 @@ import {
   WIDE_PAGE,
   LANDED_PAGE,
   LANDED_CONTRIBUTED_PAGE,
+  MIXED_PAGE,
+  citations,
   attrValue,
   cannedProfile,
   element,
@@ -233,6 +235,31 @@ for (const build of BUILDS) {
       ['landed-org/active'],
     );
     assert.ok(!root.outer.includes('relic-org'), 'relic-org appears nowhere on the card');
+  });
+
+  test(`[${build.name}] a footprint counts the repositories a complete commit count decides`, () => {
+    // fixture-mixed's commit list names mixed-org/kept, mixed-org/paged and
+    // mixed-org/relic and no other list does; with every commit count
+    // complete, the first two belong beside other-org/tracker, which an issue
+    // and a pull request decide, and mixed-org/relic, holding none of the
+    // person's commits in the period, belongs nowhere. This is the card the
+    // failure build's mixed- pages leave incomplete.
+    const html = page(build.dir, MIXED_PAGE);
+    assert.equal(metric(html, 'commits'), 104);
+    assert.equal(metric(html, 'prs'), 1);
+    assert.equal(metric(html, 'external-repos'), 3);
+    assert.equal(metric(html, 'external-orgs'), 2);
+    const contributed = element(html, 'github-profile__contributed');
+    assert.equal(attrValue(contributed.openTag, 'data-total'), '3');
+    assert.deepEqual(
+      elementsByClass(contributed.inner, 'github-profile__repo').map((r) =>
+        attrValue(r.openTag, 'data-repo'),
+      ),
+      ['mixed-org/kept', 'mixed-org/paged', 'other-org/tracker'],
+    );
+    assert.deepEqual(citations(build.dir, 'mixed/index.md', 'fixture-mixed'), [
+      '[github.com/fixture-mixed](https://github.com/fixture-mixed) (last 12 months): 104 commits, 1 pull request opened, 3 external repositories, 2 organizations, 0 active days',
+    ]);
   });
 
   test(`[${build.name}] a history that needs two requests is counted whole`, () => {

@@ -12,11 +12,16 @@
   repository from that list counts only when the person's own commits there
   in the period (github-profile/derive-commits.html) are above zero, the
   rule the rollup's rows follow; the list still carries the repository's
-  details. When the commit count is not complete -- no work request was sent,
-  or one failed, or GitHub withheld an entry -- every repository of the
-  commit list counts. The lists hold at most 100 repositories each per
-  period or year, the API's ceiling. Stars are the repository's current
-  count, a current fact rather than a number over the period.
+  details. When the own commit count of such a repository is not complete --
+  a work request failed, or GitHub withheld the repository's entry -- nobody
+  can tell whether it belongs, so the repository count, the organization
+  count and the list are unavailable together, and nothing stands in for
+  them (github-profile/footprint-omission.html). A repository from the
+  issue, pull-request or review lists needs no commit count, so the
+  footprint stays available when every commit-list repository is on one of
+  those lists too. The lists hold at most 100 repositories each per period
+  or year, the API's ceiling. Stars are the repository's current count, a
+  current fact rather than a number over the period.
 
   Context expectations:
   - .lists (dict)        The period's by-repository lists
@@ -27,6 +32,8 @@
                          stars; 0 keeps every one.
 
   Returns a dict:
+  - available (bool)     The footprint is complete; the three fields below
+                         are meaningful only when it is.
   - externalRepos (int)  Distinct external repositories in the period.
   - externalOrgs (int)   Distinct Organization owners among them.
   - contributed (slice)  One (dict "nameWithOwner" "description" "url"
@@ -37,6 +44,11 @@
 
 {{- $login := .login -}}
 {{- $commits := .commits -}}
+{{- $omission := partial "github-profile/footprint-omission.html" (dict
+  "commitOnly" (partial "github-profile/commit-only-repos.html" (dict "lists" .lists "login" $login))
+  "all" $commits.allUnavailable
+  "repos" $commits.unavailableRepos
+) -}}
 {{- $seen := dict -}}
 {{- $orgs := slice -}}
 {{- $contributed := slice -}}
@@ -50,7 +62,7 @@
         {{- $ownerLogin = printf "%v" (or (index . "login") "") -}}
         {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
       {{- end -}}
-      {{- $created := or (ne $key "commit") (not $commits.available) (gt (index $commits.perRepo $name | default 0) 0) -}}
+      {{- $created := or (ne $key "commit") (gt (index $commits.perRepo $name | default 0) 0) -}}
       {{- if and $name $created (ne $ownerLogin $login) (not (isset $seen $name)) -}}
         {{- $seen = merge $seen (dict $name true) -}}
         {{- if and (eq $ownerType "Organization") $ownerLogin (not (in $orgs $ownerLogin)) -}}
@@ -82,4 +94,4 @@
   {{- $contributed = first .contributedLimit $contributed -}}
 {{- end -}}
 
-{{- return (dict "externalRepos" $externalRepos "externalOrgs" (len $orgs) "contributed" $contributed) -}}
+{{- return (dict "available" (not $omission.omitted) "externalRepos" $externalRepos "externalOrgs" (len $orgs) "contributed" $contributed) -}}

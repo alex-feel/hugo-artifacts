@@ -51,6 +51,11 @@ const MEMBERS =
   'another-org/pipeline, fixture-labs/docs-site, fixture-labs/toolkit, mega-org/monolith, open-fixture/parser, open-fixture/rebase-lab, solo-maintainer/gadget';
 const WORK_OMITTED =
   'Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row.';
+// The same, on a card whose footprint holds a repository through its commits
+// alone: a failure leaves that repository's place unknown, so the warning names
+// the footprint the card omits with it.
+const WORK_AND_FOOTPRINT_OMITTED =
+  'Skipping the remaining work requests and omitting every commit count, the external repositories and organizations, the contributed list, the activity score and the worked-in language row.';
 const WIDE = Array.from({length: 10}, (_, i) => `wide-org/r${String(i + 1).padStart(2, '0')}`);
 const RESTRICTED =
   '[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user "fixture-restricted" (typically an organization policy restricting the token; message: "Although you appear to have the correct authorization credentials, the `fixture-labs` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited."). Rendering without the per-organization rollup, the external repositories and organizations, the contributed list, the commit counts, the activity score and the worked-in language row.';
@@ -85,7 +90,7 @@ const FAILURE_WARNINGS = [
     'pr-chain.md',
   ),
   warning(
-    `[github-profile] Failed to fetch default-branch history page 1 for 10 repositories (${WIDE.join(', ')}) of user "fixture-wide" ${SERVER}. ${WORK_OMITTED}`,
+    `[github-profile] Failed to fetch default-branch history page 1 for 10 repositories (${WIDE.join(', ')}) of user "fixture-wide" ${SERVER}. ${WORK_AND_FOOTPRINT_OMITTED}`,
     'history-batches.md',
   ),
   warning(RESTRICTED, 'restricted.md'),
@@ -99,7 +104,7 @@ const FAILURE_WARNINGS = [
     'history-refused.md',
   ),
   warning(
-    `[github-profile] Failed to fetch default-branch history page 1 for 10 repositories (${WIDE.join(', ')}) of user "fixture-wide" ${REFUSED}. ${WORK_OMITTED}`,
+    `[github-profile] Failed to fetch default-branch history page 1 for 10 repositories (${WIDE.join(', ')}) of user "fixture-wide" ${REFUSED}. ${WORK_AND_FOOTPRINT_OMITTED}`,
     'history-batches-refused.md',
   ),
   warning(
@@ -117,6 +122,30 @@ const FAILURE_WARNINGS = [
   warning(
     `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${REFUSED}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
     'pr-page-refused.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 2 for 1 repositories (mixed-org/paged) of user "fixture-mixed" ${SERVER}. ${WORK_AND_FOOTPRINT_OMITTED}`,
+    'mixed-history.md',
+  ),
+  warning(
+    `[github-profile] GitHub withheld 1 of 3 entries (mixed-org/kept) in the default-branch history request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'mixed-org/kept'."). Omitting the commit counts of mixed-org, the headline commit count, the external repositories and organizations, the contributed list, the activity score and the worked-in language row.`,
+    'mixed-withheld.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch pull-request page 1 (last 12 months) for user "fixture-mixed" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the external repositories and organizations, the contributed list, the activity score and the worked-in language row.`,
+    'mixed-pr-page.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch commit page 2 of 1 pull request(s) (other-org/tracker#5) for user "fixture-mixed" ${SERVER}. ${WORK_AND_FOOTPRINT_OMITTED}`,
+    'mixed-pr-commits.md',
+  ),
+  warning(
+    `[github-profile] GitHub withheld 1 of 1 entries (other-org/tracker#5) in the pull-request commit request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'other-org/tracker'."). Omitting the commit counts of other-org, the headline commit count, the activity score and the worked-in language row.`,
+    'mixed-pr-commits-withheld.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 1 for 2 repositories (fixture-own/dotfiles, own-org/lib) of user "fixture-own" ${SERVER}. ${WORK_OMITTED}`,
+    'own-history.md',
   ),
 ];
 

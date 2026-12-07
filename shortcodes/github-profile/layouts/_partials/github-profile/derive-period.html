@@ -12,7 +12,10 @@
   historyEffective says so.
 
   Context expectations:
-  - .raw (dict)          Return value of github-profile/fetch.html.
+  - .raw (dict)          Return value of github-profile/fetch.html, or its
+                         result in progress once the yearly blocks are in:
+                         fetch.html walks the period's commit lists through
+                         this partial.
   - .history (string)    "year" or "all", as the shortcode received it.
 
   Returns a dict:

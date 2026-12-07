@@ -20,6 +20,9 @@
   - .apiLogin (string)   The login the snapshot returned.
   - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
   - .position (text.Position) The shortcode call position, for the warning.
+  - .commitOnly (slice)  github-profile/commit-only-repos.html over the
+                         period, so the warning names the footprint exactly
+                         when the card omits it.
 
   Returns (dict):
   - .ok (bool)           The page resolved.
@@ -116,10 +119,13 @@
     "cursor" $cursor
     "records" $records
   -}}
-{{- else if $req.hostDown -}}
-  {{- warnf "[github-profile] Skipping pull-request page %d (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row. See %s" .page .label .login .position -}}
 {{- else -}}
-  {{- warnf "[github-profile] Failed to fetch pull-request page %d (%s) for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row. See %s" .page .label .login $req.attempts $req.errorClass $req.statusCode ($req.message | default "GraphQL envelope carried no user data") .position -}}
+  {{- $footprint := partial "github-profile/footprint-omission.html" (dict "commitOnly" .commitOnly "all" true) -}}
+  {{- if $req.hostDown -}}
+    {{- warnf "[github-profile] Skipping pull-request page %d (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting every commit count, the merged count, %sthe activity score and the worked-in language row. See %s" .page .label .login $footprint.clause .position -}}
+  {{- else -}}
+    {{- warnf "[github-profile] Failed to fetch pull-request page %d (%s) for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Skipping the remaining work requests and omitting every commit count, the merged count, %sthe activity score and the worked-in language row. See %s" .page .label .login $req.attempts $req.errorClass $req.statusCode ($req.message | default "GraphQL envelope carried no user data") $footprint.clause .position -}}
+  {{- end -}}
 {{- end -}}
 
 {{- return $out -}}

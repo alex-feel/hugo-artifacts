@@ -103,6 +103,9 @@ export const LANDED_PAGE = 'landed-only/index.html';
 // The same profile's contributed list rendered alone, with no headline or
 // rollup beside it.
 export const LANDED_CONTRIBUTED_PAGE = 'landed-contributed/index.html';
+// A profile whose footprint holds two repositories through their commits
+// alone, beside one through an issue.
+export const MIXED_PAGE = 'mixed/index.html';
 
 // The page publishing the requests, the window and the as-of probe, in both
 // languages.
@@ -140,6 +143,12 @@ export const FAILURE_PAGES = [
   'languages-refused',
   'snapshot-refused',
   'pr-page-refused',
+  'mixed-history',
+  'mixed-withheld',
+  'mixed-pr-page',
+  'mixed-pr-commits',
+  'mixed-pr-commits-withheld',
+  'own-history',
 ];
 
 const VOID_ELEMENTS = new Set([

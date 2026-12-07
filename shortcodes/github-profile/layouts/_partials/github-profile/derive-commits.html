@@ -30,6 +30,8 @@
                          request failed and the rest were not sent.
   - unavailableOwners (slice) The owners of withheld entries, whose counts
                          alone are incomplete.
+  - unavailableRepos (slice) The repositories of withheld entries, each once,
+                         whose own commit counts are incomplete.
 */}}
 
 {{- $work := .work -}}
@@ -44,11 +46,15 @@
 {{- end -}}
 
 {{- $unavailableOwners := slice -}}
+{{- $unavailableRepos := slice -}}
 {{- range $list := slice $work.historyFailedRepos $work.prCommitFailedRepos -}}
   {{- range $repo := $list -}}
     {{- $owner := index (split $repo "/") 0 -}}
     {{- if not (in $unavailableOwners $owner) -}}
       {{- $unavailableOwners = $unavailableOwners | append $owner -}}
+    {{- end -}}
+    {{- if not (in $unavailableRepos $repo) -}}
+      {{- $unavailableRepos = $unavailableRepos | append $repo -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -64,4 +70,5 @@
   "perOwner" $perOwner
   "allUnavailable" (or (not $work.requested) (not $work.listsOk) $work.failed)
   "unavailableOwners" $unavailableOwners
+  "unavailableRepos" $unavailableRepos
 ) -}}
