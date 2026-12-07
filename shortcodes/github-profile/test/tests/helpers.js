@@ -89,6 +89,8 @@ export function page(dir, rel = 'index.html') {
 
 // The fixture's second page: the same widget under language-scope="worked-in".
 export const WORKED_IN_PAGE = 'languages-worked-in/index.html';
+// The same row over every contribution year.
+export const WORKED_IN_ALL_PAGE = 'languages-worked-in-all/index.html';
 
 // The card under history="all", in Russian, with no work requests, and with
 // a history that needs two requests.

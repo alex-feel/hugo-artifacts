@@ -40,7 +40,11 @@
     responses.history.<scope>["<owner>/<name>"][<cursor or "">], where the
     scope is "window" when the request declares $since and "all" otherwise.
   - GitHubProfileCodeRepositories: data.c<i> from
-    responses.codeRepositories["<owner>/<name>"].
+    responses.codeRepositories.<scope>["<owner>/<name>"], where the scope
+    is "window" when the request declares $since and "all" otherwise, as
+    for the history requests: the denominators differ by period, so a
+    request carrying the wrong period asks for answers nothing is canned
+    for, or for different ones.
   A string where an answer is expected names another scope of the same table,
   whose answer applies. Two shorthands keep a profile with thousands of
   entries short: a history page whose nodes is a number N answers N commits
@@ -327,13 +331,18 @@
       {{- end -}}
     {{- else -}}
       {{- $code := index $responses "codeRepositories" | default (dict) -}}
-      {{- if isset $code $e.repo -}}
-        {{- $answer = index $code $e.repo -}}
+      {{- $scope := cond (isset $vars "since") "window" "all" -}}
+      {{- $member := index (index $code $scope | default (dict)) $e.repo -}}
+      {{- if and $member (not (reflect.IsMap $member)) -}}
+        {{- $member = index (index $code $member | default (dict)) $e.repo -}}
+      {{- end -}}
+      {{- if reflect.IsMap $member -}}
+        {{- $answer = $member -}}
         {{- $found = true -}}
       {{- end -}}
       {{- $data = merge $data (dict (printf "c%d" $i) $answer) -}}
       {{- if not $found -}}
-        {{- $missing = $missing | append $e.repo -}}
+        {{- $missing = $missing | append (printf "%s (%s)" $e.repo $scope) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}

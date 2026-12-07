@@ -33,6 +33,7 @@ import assert from 'node:assert/strict';
 import {
   BUILDS,
   WORKED_IN_PAGE,
+  WORKED_IN_ALL_PAGE,
   attrValue,
   cannedProfile,
   decodeEntities,
@@ -43,7 +44,9 @@ import {
 } from './helpers.js';
 
 const fixture = cannedProfile();
-const code = fixture.raw.responses.codeRepositories;
+// The worked-in answers over the last 12 months, the period of WORKED_IN.
+const code = fixture.raw.responses.codeRepositories.window;
+const codeAll = fixture.raw.responses.codeRepositories.all;
 
 // The two rows the fixture publishes, each as [language, rendered share] in
 // the order the row lists them.
@@ -148,6 +151,7 @@ for (const build of BUILDS) {
         'Kotlin',
       );
       assert.ok(!Object.hasOwn(code, 'issue-only-org/tracker'), 'and nothing canned to request');
+      assert.ok(!Object.hasOwn(codeAll, 'issue-only-org/tracker'), 'over any period');
       assert.ok(
         !items.some((i) => i.name === 'Kotlin'),
         `Kotlin reached the ${scope} row, so a repository whose only contribution was an issue was counted as code`,
@@ -202,5 +206,58 @@ for (const build of BUILDS) {
     assert.deepEqual(languagesOf('solo-maintainer/gadget'), ['TypeScript']);
     const workedIn = row(build.dir, WORKED_IN_PAGE).items;
     assert.equal(workedIn.find((i) => i.name === 'TypeScript').pct, '24.6');
+  });
+}
+
+// The worked-in row over every contribution year. Its members are the window's
+// plus old-org/legacy (3 own commits, all in 2023), and every weight divides
+// the person's own commits over all those years by the repository's
+// default-branch commits over the same years: toolkit 11/2600, docs-site
+// 3/150, pipeline 1/30, rebase-lab 1/50, parser 3/90, monolith 4/9000 and
+// legacy 3/6, gadget again excluded. Total 1,034,686 bytes; legacy's 25,000
+// bytes of Erlang enter the top eight and Rust (2,200) falls out. A request
+// carrying the window's start date would ask for the window's denominators,
+// which hold no legacy answer, so the seam fails the build on it.
+const WORKED_IN_ALL = [
+  ['Python', '38.7'],
+  ['TypeScript', '24.2'],
+  ['Go', '15.0'],
+  ['HTML', '9.3'],
+  ['Shell', '4.8'],
+  ['CSS', '3.1'],
+  ['Erlang', '2.4'],
+  ['Lua', '2.1'],
+];
+
+test('the all-history worked-in answers carry all-time denominators', () => {
+  assert.ok(Object.hasOwn(codeAll, 'old-org/legacy'), 'old-org/legacy is a member over all years');
+  assert.ok(!Object.hasOwn(code, 'old-org/legacy'), 'and none over the last 12 months');
+  for (const [repo, answer] of Object.entries(codeAll)) {
+    if (typeof answer === 'string' || answer.defaultBranchRef === null) continue;
+    const window = code[repo];
+    if (!window) continue;
+    assert.ok(
+      answer.defaultBranchRef.target.denominator.totalCount >=
+        window.defaultBranchRef.target.denominator.totalCount,
+      `${repo}: a default branch holds at least as many commits over every year as over the last 12 months`,
+    );
+  }
+});
+
+for (const build of BUILDS) {
+  test(`[${build.name}] the worked-in row over every contribution year weighs every year`, () => {
+    const {list, items} = row(build.dir, WORKED_IN_ALL_PAGE);
+    assert.equal(attr(list.openTag, 'data-language-scope'), 'worked-in');
+    assert.deepEqual(
+      items.map((i) => [i.name, i.pct]),
+      WORKED_IN_ALL,
+    );
+    const section = element(
+      page(build.dir, WORKED_IN_ALL_PAGE),
+      'github-profile__section--languages',
+    );
+    const statement = element(section.inner, 'github-profile__window');
+    assert.equal(attrValue(statement.openTag, 'data-window'), 'all');
+    assert.equal(textOf(statement.inner), 'all time');
   });
 }

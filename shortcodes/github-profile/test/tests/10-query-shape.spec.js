@@ -432,10 +432,18 @@ test('the canned snapshot mirrors the snapshot request', () => {
 test('the canned work answers mirror their requests', () => {
   const {raw} = cannedProfile();
   const r = raw.responses;
-  for (const [repo, answer] of Object.entries(r.codeRepositories)) {
-    assert.deepEqual(Object.keys(answer).sort(), ['defaultBranchRef', 'languages'], repo);
-    if (answer.defaultBranchRef !== null) {
-      assert.equal(typeof answer.defaultBranchRef.target.denominator.totalCount, 'number', repo);
+  assert.deepEqual(Object.keys(r.codeRepositories).sort(), ['all', 'window']);
+  for (const [scope, table] of Object.entries(r.codeRepositories)) {
+    for (const [repo, answer] of Object.entries(table)) {
+      // A string names the scope whose answer applies.
+      if (typeof answer === 'string') {
+        assert.ok(r.codeRepositories[answer]?.[repo], `${scope} ${repo}: ${answer} answers it`);
+        continue;
+      }
+      assert.deepEqual(Object.keys(answer).sort(), ['defaultBranchRef', 'languages'], repo);
+      if (answer.defaultBranchRef !== null) {
+        assert.equal(typeof answer.defaultBranchRef.target.denominator.totalCount, 'number', repo);
+      }
     }
   }
   for (const [repo, pages] of Object.entries(r.history.window)) {
