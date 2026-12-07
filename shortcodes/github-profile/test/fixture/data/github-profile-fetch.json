@@ -24,7 +24,8 @@
       "fixture-own is the profile whose only commit-list repository on no other list is the person's own (fixture-own/dotfiles, one direct push), beside own-org/lib, where they opened and merged pull request #1. Their own repository never belongs to the external footprint, so when the history request fails, the footprint -- own-org/lib and own-org -- stays whole: no external repository rests on an incomplete commit count.",
       "fixture-peer is the profile whose only external owner is a user account: they opened and merged pull request #1 in peer-maintainer/tool, a repository owned by the user peer-maintainer, and its one commit landed through it. Under org-rollup-owners=\"organizations\" the period holds no rollup owner at all, while under the default \"all\" peer-maintainer forms the one row through that pull request, so a failed work request omits its commits and keeps the list's owner count.",
       "fixture-stacked is the profile whose own commits sit in two of its pull requests at once, as a branch opened from another pull request's branch carries that pull request's commits: in stack-org/engine, #21 holds two of their commits and #22, opened from #21's branch, holds the same two and a third, and all three landed through those pull requests. A commit counts once however many of their pull requests contain it, so the card shows three commits (two pull requests opened), stack-org's row three commits and a total of five, and the worked-in row weighs stack-org/engine's 1,000 bytes of Rust by 3 of its 6 default-branch commits beside the 1,000 bytes of Go in the person's own repository: Go 66.7%, Rust 33.3%.",
-      "fixture-helper is the profile whose one owner known through its commits alone is a user account: they opened and merged pull request #3 in helper-org/app, and pushed one commit straight to buddy/scripts, a repository of the user buddy that is on no list but the commit list. Its card shows two commits, one pull request opened, two external repositories and one organization. When its history request fails, buddy/scripts's place in the footprint and buddy's row both rest on the missing count, so under the default org-rollup-owners=\"all\" the rollup list omits its owner count, while under \"organizations\" buddy is no rollup owner at all and the list keeps the one owner it holds."
+      "fixture-helper is the profile whose one owner known through its commits alone is a user account: they opened and merged pull request #3 in helper-org/app, and pushed one commit straight to buddy/scripts, a repository of the user buddy that is on no list but the commit list. Its card shows two commits, one pull request opened, two external repositories and one organization. When its history request fails, buddy/scripts's place in the footprint and buddy's row both rest on the missing count, so under the default org-rollup-owners=\"all\" the rollup list omits its owner count, while under \"organizations\" buddy is no rollup owner at all and the list keeps the one owner it holds.",
+      "fixture-capped is the profile whose capped rollup cuts rows while one of its owners is known through its commits alone: they opened and merged pull request #8 in capped-labs/engine with one commit of their own and opened two issues there, reviewed one pull request in capped-guild/handbook, and pushed two commits straight to capped-pal/dotfiles, a repository of the user capped-pal that is on no list but the commit list. Its rollup forms three rows, capped-labs 4, capped-pal 2 and capped-guild 1, so under org-rollup-limit=\"1\" the list keeps capped-labs and closes with \"and 2 more\". When its history request fails, capped-pal drops out of the rows with its commit count, the two rows left still exceed the cap, and how many were cut is unknown, so the list prints neither its owner count nor a remainder note."
     ]
   },
   "responses": {
@@ -3660,6 +3661,211 @@
             }
           }
         }
+      },
+      "fixture-capped": {
+        "data": {
+          "core": {
+            "login": "fixture-capped",
+            "id": "MDQ6VXNlcjk5NjQ=",
+            "databaseId": 9964,
+            "name": "Fixture Capped",
+            "bio": null,
+            "company": null,
+            "location": null,
+            "pronouns": null,
+            "websiteUrl": null,
+            "avatarUrl": "https://avatars.fixture.example/u/9964?v=4",
+            "url": "https://github.com/fixture-capped",
+            "createdAt": "2020-06-01T00:00:00Z",
+            "isHireable": false,
+            "status": null,
+            "followers": {
+              "totalCount": 0
+            },
+            "following": {
+              "totalCount": 0
+            },
+            "socialAccounts": {
+              "nodes": []
+            },
+            "organizations": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "pinnedItems": {
+              "nodes": []
+            },
+            "repositories": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "contributionsCollection": {
+              "totalIssueContributions": 2,
+              "totalPullRequestContributions": 1,
+              "totalPullRequestReviewContributions": 1,
+              "restrictedContributionsCount": 0,
+              "contributionYears": [2025],
+              "contributionCalendar": {
+                "totalContributions": 0,
+                "weeks": [
+                  {
+                    "contributionDays": [
+                      {
+                        "date": "2025-03-02",
+                        "weekday": 0,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-03",
+                        "weekday": 1,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-04",
+                        "weekday": 2,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-05",
+                        "weekday": 3,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-06",
+                        "weekday": 4,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-07",
+                        "weekday": 5,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      },
+                      {
+                        "date": "2025-03-08",
+                        "weekday": 6,
+                        "contributionCount": 0,
+                        "contributionLevel": "NONE"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "byRepo": {
+            "contributionsCollection": {
+              "commitContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "capped-labs/engine",
+                    "description": "Repository capped-labs/engine.",
+                    "url": "https://github.com/capped-labs/engine",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "capped-labs",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/61?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                },
+                {
+                  "repository": {
+                    "nameWithOwner": "capped-pal/dotfiles",
+                    "description": "Repository capped-pal/dotfiles.",
+                    "url": "https://github.com/capped-pal/dotfiles",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "capped-pal",
+                      "__typename": "User",
+                      "avatarUrl": "https://avatars.fixture.example/u/9963?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 2
+                  }
+                }
+              ],
+              "issueContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "capped-labs/engine",
+                    "description": "Repository capped-labs/engine.",
+                    "url": "https://github.com/capped-labs/engine",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "capped-labs",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/61?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 2
+                  }
+                }
+              ],
+              "pullRequestContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "capped-labs/engine",
+                    "description": "Repository capped-labs/engine.",
+                    "url": "https://github.com/capped-labs/engine",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "capped-labs",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/61?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ],
+              "pullRequestReviewContributionsByRepository": [
+                {
+                  "repository": {
+                    "nameWithOwner": "capped-guild/handbook",
+                    "description": "Repository capped-guild/handbook.",
+                    "url": "https://github.com/capped-guild/handbook",
+                    "stargazerCount": 3,
+                    "primaryLanguage": {
+                      "name": "Go"
+                    },
+                    "owner": {
+                      "login": "capped-guild",
+                      "__typename": "Organization",
+                      "avatarUrl": "https://avatars.fixture.example/o/62?s=64"
+                    }
+                  },
+                  "contributions": {
+                    "totalCount": 1
+                  }
+                }
+              ]
+            }
+          }
+        }
       }
     },
     "yearTotals": {
@@ -5785,6 +5991,59 @@
             }
           }
         }
+      },
+      "fixture-capped": {
+        "window": {
+          "": {
+            "data": {
+              "user": {
+                "contributionsCollection": {
+                  "pullRequestContributions": {
+                    "totalCount": 1,
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "pr-end"
+                    },
+                    "nodes": [
+                      {
+                        "pullRequest": {
+                          "number": 8,
+                          "merged": true,
+                          "repository": {
+                            "nameWithOwner": "capped-labs/engine",
+                            "owner": {
+                              "login": "capped-labs",
+                              "__typename": "Organization"
+                            }
+                          },
+                          "commits": {
+                            "totalCount": 1,
+                            "pageInfo": {
+                              "hasNextPage": false,
+                              "endCursor": "c-8-end"
+                            },
+                            "nodes": [
+                              {
+                                "commit": {
+                                  "oid": "8c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5",
+                                  "author": {
+                                    "user": {
+                                      "login": "fixture-capped"
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "pullRequestCommits": {
@@ -6732,6 +6991,67 @@
                   "nodes": [
                     {
                       "oid": "7a9b1c2d3e4f506172839405b6c7d8e9f0a1b2c3",
+                      "associatedPullRequests": {
+                        "totalCount": 0,
+                        "nodes": []
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "capped-labs/engine": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 1,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "8c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5",
+                      "associatedPullRequests": {
+                        "totalCount": 1,
+                        "nodes": [
+                          {
+                            "author": {
+                              "login": "fixture-capped"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "capped-pal/dotfiles": {
+          "": {
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 2,
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": "h-end"
+                  },
+                  "nodes": [
+                    {
+                      "oid": "9d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6",
+                      "associatedPullRequests": {
+                        "totalCount": 0,
+                        "nodes": []
+                      }
+                    },
+                    {
+                      "oid": "ae3f405162738495a6b7c8d9e0f1a2b3c4d5e6f7",
                       "associatedPullRequests": {
                         "totalCount": 0,
                         "nodes": []

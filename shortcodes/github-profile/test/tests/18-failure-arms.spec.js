@@ -70,16 +70,16 @@ const hasRank = (html) => element(html, 'github-profile__rank') !== null;
 const hasLanguages = (html) => element(html, 'github-profile__languages') !== null;
 
 // When a failed or withheld work request leaves the commit count of an owner
-// known only through the person's commits incomplete, the list carries neither
-// its owner count nor a remainder note: that owner drops out of the rows while
-// its commit count is unknown, so both would rest on the missing count. A page
-// whose every owner keeps its row through pull requests, issues or reviews
-// keeps both, which 13-list-truncation.spec.js asserts.
-function assertNoRollupCount(html) {
+// known only through the person's commits incomplete, the list carries no
+// owner count: that owner drops out of the rows while its commit count is
+// unknown, so the count would rest on the missing number. A page whose every
+// owner keeps its row through pull requests, issues or reviews keeps it, which
+// 13-list-truncation.spec.js asserts. The pages here cut no row, so the
+// remainder note the same rule omits has its subject in that spec's capped
+// rollup, which cuts rows.
+function assertNoOwnerCount(html) {
   const list = element(html, 'github-profile__org-rollup');
   assert.equal(attrValue(list.openTag, 'data-total'), null, 'the list carries no owner count');
-  const section = element(html, 'github-profile__section--org-rollup');
-  assert.equal(element(section.inner, 'github-profile__more'), null, 'and no remainder note');
 }
 
 // After a failed work request no row carries commits or a total, and the rows
@@ -535,6 +535,7 @@ test('[failure] a warning names the footprint exactly when the card omits it', (
     'mixed-withheld-rollup',
     'helper-history',
     'helper-history-organizations',
+    'capped-history',
   ]);
   assert.deepEqual(keeping, [
     'pr-page',
@@ -590,8 +591,9 @@ test('[failure] a warning names the rollup owner count exactly when the card omi
   }
   // Both sides carry subjects. Naming: fixture-wide's failed request (wide-org
   // is known through commits alone, so no row is left), fixture-mixed's
-  // withheld mixed-org/kept (mixed-org drops out, other-org stays) and
-  // fixture-helper's failed request under "all" (buddy drops out). Silent:
+  // withheld mixed-org/kept (mixed-org drops out, other-org stays),
+  // fixture-helper's failed request under "all" (buddy drops out) and
+  // fixture-capped's (capped-pal drops out). Silent:
   // fixture-dev's failed and withheld requests, whose every owner shows pull
   // requests, issues or reviews; the yearly fallback, whose counts are
   // complete; the withheld lists, which leave no owner to count and name the
@@ -601,7 +603,12 @@ test('[failure] a warning names the rollup owner count exactly when the card omi
   // incomplete, an owner with an issue and a pull request, while mixed-org's
   // count is complete; and fixture-helper under "organizations", where buddy
   // is no owner.
-  assert.deepEqual(naming, ['history-batches', 'mixed-withheld-rollup', 'helper-history']);
+  assert.deepEqual(naming, [
+    'history-batches',
+    'mixed-withheld-rollup',
+    'helper-history',
+    'capped-history',
+  ]);
   assert.deepEqual(silent, [
     'pr-page',
     'history',
@@ -631,7 +638,7 @@ test('[failure] the owner filter decides whether a failure leaves an owner count
     rows(all).map((r) => [r.org, r.commits, r.total]),
     [['helper-org', null, null]],
   );
-  assertNoRollupCount(all);
+  assertNoOwnerCount(all);
   const organizations = at('helper-history-organizations');
   assert.deepEqual(
     rows(organizations).map((r) => [r.org, r.commits, r.total]),
@@ -658,7 +665,7 @@ test('[failure] a withheld repository of an owner known through commits alone om
     rows(html).map((r) => [r.org, r.commits, r.total]),
     [['other-org', '2', '4']],
   );
-  assertNoRollupCount(html);
+  assertNoOwnerCount(html);
 });
 
 test('[failure] a withheld entry of an owner with a pull request keeps every row', () => {

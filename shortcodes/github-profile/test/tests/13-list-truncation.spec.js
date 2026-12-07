@@ -10,8 +10,10 @@
 // the rendered rows fall short of it. The one exception is the rollup after a
 // failed or withheld work request that leaves the commit count of an owner
 // known only through the person's commits incomplete: that owner drops out of
-// the rows, so the owner count is unknown and the list carries neither, which
-// 18-failure-arms.spec.js asserts. Every other failure keeps both, because
+// the rows, so the owner count is unknown and the list carries neither.
+// 18-failure-arms.spec.js asserts the missing owner count, and the capped
+// rollup below the missing note, beside the note the same call prints when
+// every request is answered. Every other failure keeps both, because
 // each owner keeps its row through the pull requests, issues or reviews it
 // shows while its commits are omitted.
 //
@@ -25,6 +27,9 @@ import assert from 'node:assert/strict';
 import {
   BUILDS,
   FAILURE_BUILD,
+  cannedProfile,
+  cannedRollupOwners,
+  contentCall,
   page,
   element,
   elementsByClass,
@@ -110,6 +115,62 @@ test('[failure] a failure that leaves every rollup owner its row keeps the owner
       `${name}: the remainder note`,
     );
   }
+});
+
+// The owners a canned login's rollup keeps through pull requests, issues or
+// reviews: they form rows whatever the commit counts say.
+function ownersBeyondCommits(login) {
+  const lists = cannedProfile().raw.responses.snapshot[login].data.byRepo.contributionsCollection;
+  const found = new Set();
+  for (const [key, entries] of Object.entries(lists)) {
+    if (key === 'commitContributionsByRepository') continue;
+    for (const {repository} of entries) found.add(repository.owner.login);
+  }
+  return [...found].sort();
+}
+
+test('[failure] a capped rollup whose owner count is unknown prints no remainder note', () => {
+  // fixture-capped's rollup forms three rows under a cap of one, the
+  // rollup-capped page proving the note a complete count prints. After the
+  // failed history request capped-pal, known through commits alone, drops out
+  // with its count, and the two rows left still exceed the cap, so rows were
+  // cut and nobody can tell how many: the list prints no note rather than an
+  // "and 1 more" that undercounts.
+  const subject = contentCall('content-failure', 'capped-history.md');
+  const control = contentCall('content', 'rollup-capped.md');
+  assert.deepEqual(control, subject, 'the control renders the same call');
+  const limit = Number(subject['org-rollup-limit']);
+  const owners = cannedRollupOwners(subject.user);
+  assert.equal(owners.length, 3);
+  for (const build of BUILDS) {
+    const found = truncationSurfaces(
+      section(build.dir, 'rollup-capped/index.html', 'org-rollup'),
+      'github-profile__org-rollup',
+      'github-profile__org-roll',
+      'org-rollup',
+    );
+    assert.equal(found.total, owners.length, `${build.name}: the owner count`);
+    assert.equal(found.rows.length, limit, `${build.name}: the cap keeps one row`);
+    assert.deepEqual(
+      found.notes.map((n) => textOf(n.inner)),
+      ['and 2 more'],
+      `${build.name}: the note says two rows were cut`,
+    );
+  }
+  const failed = section(FAILURE_BUILD.dir, 'capped-history/index.html', 'org-rollup');
+  const list = element(failed.inner, 'github-profile__org-rollup');
+  assert.equal(attrValue(list.openTag, 'data-total'), null, 'no owner count');
+  const rows = elementsByClass(list.inner, 'github-profile__org-roll');
+  assert.deepEqual(
+    rows.map((r) => [attrValue(r.openTag, 'data-org'), attrValue(r.openTag, 'data-commits')]),
+    [['capped-labs', null]],
+  );
+  const formed = ownersBeyondCommits(subject.user);
+  assert.ok(
+    formed.length > limit,
+    `rows were cut: ${formed.join(', ')} formed under a cap of ${limit}`,
+  );
+  assert.deepEqual(elementsByClass(failed.inner, 'github-profile__more'), [], 'and no note');
 });
 
 for (const build of BUILDS) {

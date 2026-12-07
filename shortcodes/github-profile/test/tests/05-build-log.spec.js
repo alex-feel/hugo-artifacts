@@ -190,6 +190,12 @@ const FAILURE_WARNINGS = [
     `[github-profile] Failed to fetch default-branch history page 1 for 2 repositories (helper-org/app, buddy/scripts) of user "fixture-helper" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the external repositories and organizations, the contributed list, the activity score and the worked-in language row.`,
     'helper-history-organizations.md',
   ),
+  // capped-pal, known through commits alone, drops out of a rollup whose cap
+  // cuts rows, so the warning names the owner count and the remainder note.
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 1 for 2 repositories (capped-labs/engine, capped-pal/dotfiles) of user "fixture-capped" ${SERVER}. ${WORK_AND_FOOTPRINT_OMITTED}`,
+    'capped-history.md',
+  ),
 ];
 
 for (const build of BUILDS) {
