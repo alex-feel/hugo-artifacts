@@ -79,11 +79,14 @@
     "future" names the build day's last second plus an hour, a limit still
     spent, so the module must not send the request again; "past" names an
     hour before the build day began, a refusal an earlier build cached and
-    whose limit has since reset, so the module sends the request again under
-    a key naming that reset (":after-reset<epoch>:"), and the seam answers
-    that request as if nothing were refused. Absent, the refusal carries no
-    reset header and must not be sent again either. A key naming any other
-    reset raises errorf.
+    whose limit has since reset, so the module sends the request again with
+    its query closed by the comment "# after-reset <epoch>", and the seam
+    answers that request as if nothing were refused. Absent, the refusal
+    carries no reset header and must not be sent again either. A query naming
+    any other reset raises errorf. The seam names no cache, so it cannot see
+    what makes the repetition necessary: within one build Hugo answers a
+    request it has seen by its URL and options, whatever the key, which is
+    why the module changes the request itself rather than only its key.
   - github_profile_fixture_forbid (a list): a request whose operation name or
     "<operation>:<after>" key is listed raises errorf, so a page proves that
     the module never sends it.
@@ -118,6 +121,12 @@
 
 {{- $body := transform.Unmarshal (dict "format" "json") .body -}}
 {{- $query := printf "%v" (index $body "query") -}}
+{{/* A request the module repeats after a refusal whose reset has passed
+     closes its query with a comment naming that reset. */}}
+{{- $repeat := "" -}}
+{{- with findRESubmatch `\n# after-reset (\d+)$` $query 1 -}}
+  {{- $repeat = index (index . 0) 1 -}}
+{{- end -}}
 {{- $vars := index $body "variables" | default (dict) -}}
 {{- $op := "" -}}
 {{- with findRESubmatch `^query (\w+)` $query 1 -}}
@@ -129,9 +138,9 @@
 {{- $login := printf "%v" (index $vars "login" | default "") -}}
 {{- $request := printf "%s:%s" $op $after -}}
 
-{{/* The refusal this page asks for, and the reset it names. A request whose
-     key names a reset repeats a refusal: only the refused request of a page
-     whose refusal reset in the past may do that, and only under that reset. */}}
+{{/* The refusal this page asks for, and the reset it names. Only the refused
+     request of a page whose refusal reset in the past may be repeated, and
+     only naming that reset. */}}
 {{- $refused := eq (printf "%v" (page.Params.github_profile_fixture_refuse | default "")) $request -}}
 {{- $resetMode := printf "%v" (page.Params.github_profile_fixture_refuse_reset | default "") -}}
 {{- $reset := 0 -}}
@@ -140,10 +149,9 @@
 {{- else if eq $resetMode "past" -}}
   {{- $reset = sub (time.AsTime (printf "%sT00:00:00Z" $buildDay)).Unix 3600 -}}
 {{- end -}}
-{{- with findRESubmatch `:after-reset(\d+):` .cacheKey 1 -}}
-  {{- $repeat := index (index . 0) 1 -}}
-  {{- if not (and $refused (eq $resetMode "past") (eq $repeat (string $reset))) -}}
-    {{- errorf "[github-profile fixture] The module sent %s again under the key %q, naming a rate-limit reset no refusal of this page reported as passed." $request $.cacheKey -}}
+{{- with $repeat -}}
+  {{- if not (and $refused (eq $resetMode "past") (eq . (string $reset))) -}}
+    {{- errorf "[github-profile fixture] The module sent %s again naming the rate-limit reset %s, which no refusal of this page reported as passed." $request . -}}
   {{- end -}}
   {{- $refused = false -}}
 {{- end -}}

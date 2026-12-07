@@ -11,15 +11,22 @@
   refusal (X-RateLimit-Reset, UTC epoch seconds; Hugo hands the header over
   under Go's canonical spelling, X-Ratelimit-Reset). When a refusal of the
   rate-limit class names a reset that has already passed, it was cached by an
-  earlier build, so the request goes out again under a key that names that
-  reset: the first build after the reset reaches GitHub, and every later
-  build of the day reads that answer from the cache. A reset still ahead
-  means the limit is still spent, and nothing more is sent. A refusal that
-  names no reset is kept until the day in the key changes.
+  earlier build, so the request goes out again with that reset named inside
+  the request itself, as a GraphQL comment closing the query, which GitHub
+  ignores: the first build after the reset reaches GitHub, and every later
+  build of the day reads that answer from the cache. The reset must change
+  the request and not just the cache key, because within one build Hugo
+  reuses a response by its URL and request options alone, the key option
+  excluded (resources/resource_factories/create/remote.go, v0.164.0), so the
+  same request under another key would be answered with the refusal again.
+  A reset still ahead means the limit is still spent, and nothing more is
+  sent for this request. A refusal that names no reset is kept until the day
+  in the key changes.
 
   An answer to such a repeated request can itself be a refusal an earlier
-  build cached, naming a later reset; it is treated the same way, so the
-  chain follows the resets forward. Every link names a reset strictly later
+  build cached, naming a later reset; it is treated the same way, each time
+  with the original request and the newer reset, so the chain follows the
+  resets forward. Every link names a reset strictly later
   than the one before, and each rate-limit window lasts an hour, so the
   links one build day's builds can have cached number at most 25 and the
   loop's bound of 26 is never what stops it.
@@ -79,7 +86,9 @@
     {{- break -}}
   {{- end -}}
   {{- $previous = $reset -}}
-  {{- $fetch = partial "github-profile/fetch-retry.html" (merge $ctx (dict "refusalReset" $reset)) -}}
+  {{- $request := transform.Unmarshal (dict "format" "json") $ctx.body -}}
+  {{- $again := jsonify (dict "query" (printf "%s\n# after-reset %d" (index $request "query") $reset) "variables" (index $request "variables")) -}}
+  {{- $fetch = partial "github-profile/fetch-retry.html" (merge $ctx (dict "body" $again)) -}}
 {{- end -}}
 
 {{- $result := $fetch.result -}}

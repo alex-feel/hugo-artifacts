@@ -4,9 +4,11 @@
 // spent -- with HTTP 200, errors and no data, and Hugo caches that answer like
 // any other, under a key that names the build day. A later build of the same
 // day would read the refusal back after the limit had reset. The refusal names
-// its reset (X-Ratelimit-Reset), so the module sends the request again under a
-// key naming that reset once it has passed, and sends nothing while it is
-// still ahead.
+// its reset (X-Ratelimit-Reset), so the module sends the request again with
+// that reset named in a comment closing the query once it has passed, and
+// sends nothing while it is still ahead. The request itself changes because
+// within one build Hugo answers a request it has seen by its URL and options,
+// whatever the cache key.
 //
 // The refusal-reset page refuses its second pull-request page with a reset an
 // hour before the build day began, the answer an earlier build cached; the
