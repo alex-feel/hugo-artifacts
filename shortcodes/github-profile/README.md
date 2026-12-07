@@ -426,7 +426,7 @@ shortcodes/github-profile/
         derive-rollup.html          # Per-organization rollup
         derive-repos.html           # External repositories and organizations, contributed list
         commit-only-repos.html      # External repositories the footprint holds through commits alone
-        rollup-owners.html          # Owners the period's rollup keeps under org-rollup-owners
+        rollup-owners.html          # Owners the period's rollup keeps under org-rollup-owners, and those known through commits alone
         work-omission.html          # What an incomplete commit count omits, for the card and the work-request warnings alike
         derive-rank.html            # Optional activity score
         window-statement.html       # The one element stating a section's period
