@@ -1,0 +1,61 @@
+{{/*
+  Reads the {data, errors} envelope of a GraphQL response that the transport
+  delivered (github-profile/fetch-retry.html returned ok).
+
+  The GraphQL endpoint reports failures as HTTP 200 with an errors[] array
+  beside a data object whose fields may be null -- an unknown login arrives
+  as a null user, not a 404 -- so HTTP status alone never says whether the
+  query succeeded. This partial classifies the first error the way the
+  transport classifies an HTTP failure, so the caller can degrade and warn
+  in the same vocabulary. Which root field must resolve is the caller's
+  question (each request aliases its own: core, user, r0, ...), so this
+  partial reports and never decides.
+
+  Context expectations:
+  - .result (dict)       A github-profile/fetch-once.html result whose .ok is
+                         true; .value is the decoded response object.
+
+  Returns (dict):
+  - .data (map)          The decoded data object; an empty dict when the
+                         response carried none.
+  - .errors (slice)      The decoded errors[] entries; empty when none.
+  - .errorClass (string) The first error's class: "not-found" for NOT_FOUND,
+                         "primary-rate-limit" for RATE_LIMITED, "auth" for
+                         FORBIDDEN and INSUFFICIENT_SCOPES, "graphql" for any
+                         other type and when no error is present.
+  - .message (string)    The first error's message; "" when it has none.
+*/}}
+
+{{- $value := .result.value -}}
+{{- $data := dict -}}
+{{- $errors := slice -}}
+{{- with index $value "data" -}}
+  {{- if reflect.IsMap . -}}
+    {{- $data = . -}}
+  {{- end -}}
+{{- end -}}
+{{- with index $value "errors" -}}
+  {{- $errors = . -}}
+{{- end -}}
+
+{{- $errorClass := "graphql" -}}
+{{- $message := "" -}}
+{{- if gt (len $errors) 0 -}}
+  {{- $first := index $errors 0 -}}
+  {{- with index $first "message" -}}
+    {{- $message = printf "%v" . -}}
+  {{- end -}}
+  {{- $type := "" -}}
+  {{- with index $first "type" -}}
+    {{- $type = printf "%v" . -}}
+  {{- end -}}
+  {{- if eq $type "NOT_FOUND" -}}
+    {{- $errorClass = "not-found" -}}
+  {{- else if eq $type "RATE_LIMITED" -}}
+    {{- $errorClass = "primary-rate-limit" -}}
+  {{- else if in (slice "FORBIDDEN" "INSUFFICIENT_SCOPES") $type -}}
+    {{- $errorClass = "auth" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "data" $data "errors" $errors "errorClass" $errorClass "message" $message) -}}

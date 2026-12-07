@@ -1,7 +1,7 @@
 {{/*
   Performs a single HTTP attempt against the GitHub API and normalizes the
   outcome into a stable result dict. This partial is the per-attempt unit
-  driven by the outer retry loops in `github-profile/fetch.html`. It is
+  driven by the retry loop in `github-profile/fetch-retry.html`. It is
   transport-generic: the same contract serves the GraphQL endpoint (a POST
   with a JSON body) and the REST Search endpoint (a plain GET).
 
@@ -36,8 +36,8 @@
                              query succeeded: GraphQL failures arrive as a
                              200 envelope with an errors[] array and a null
                              data.user, which the CALLER inspects (see
-                             fetch.html) -- HTTP status alone is never
-                             trusted for GraphQL success.
+                             graphql-envelope.html) -- HTTP status alone
+                             is never trusted for GraphQL success.
   - .value (any)             The decoded JSON object when .ok; nil otherwise.
   - .statusCode (int)        HTTP status code. The actual 2xx status on the
                              ok and parse paths; 0 for network failure (no

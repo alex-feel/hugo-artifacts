@@ -167,7 +167,7 @@ The Search API bucket is the tightest real constraint: a build rendering more th
 
 ## Resilience and Retries
 
-Each API call is wrapped in the same outer retry loop with header-aware error classification as the sibling [`github-repo`](../github-repo/) module: 5 attempts per endpoint, 30s per-attempt timeout, a 120s wall-clock budget per endpoint, per-attempt cache keys so a cached error response cannot poison later attempts, early breaks on provably-useless error classes (`primary-rate-limit`, `auth`, `not-found`, and a `secondary-rate-limit` whose reset exceeds the remaining budget), and a host-down circuit breaker (`hugo.Store` sentinel) so a full API outage costs the build roughly one budget instead of one per call site. The constants are baked into `fetch.html` and are not exposed as parameters. See the `github-repo` README for the full class taxonomy and rationale; this module reuses the contract with `github-profile:`-namespaced store keys.
+Each API call runs through one shared retry loop (`fetch-retry.html`) with header-aware error classification as the sibling [`github-repo`](../github-repo/) module: 5 attempts per endpoint, 30s per-attempt timeout, a 120s wall-clock budget per endpoint, per-attempt cache keys so a cached error response cannot poison later attempts, early breaks on provably-useless error classes (`primary-rate-limit`, `auth`, `not-found`, and a `secondary-rate-limit` whose reset exceeds the remaining budget), and a host-down circuit breaker (`hugo.Store` sentinel) so a full API outage costs the build roughly one budget instead of one per call site. The constants are baked into `fetch-retry.html` and are not exposed as parameters. See the `github-repo` README for the full class taxonomy and rationale; this module reuses the contract with `github-profile:`-namespaced store keys.
 
 One correctness rule is GraphQL-specific: the GraphQL endpoint reports failures as HTTP 200 with a `{data, errors}` envelope, and an unknown login arrives as a null user block, not a 404. The retry loop therefore handles only transport-level failures; after it succeeds, the envelope is inspected exactly once, and an envelope-level failure (unknown user, insufficient scopes, GraphQL rate limit) is classified and degraded without retrying -- it is an authoritative API answer that a retry within the same build cannot change. HTTP status alone is never trusted.
 
@@ -366,7 +366,9 @@ shortcodes/github-profile/
     _partials/
       github-profile/
         build-query.html            # GraphQL query assembly (snapshot + per-year + authorship blocks)
-        fetch.html                  # Endpoint orchestration, retry loops, envelope inspection
+        fetch.html                  # Endpoint orchestration, degradation and warnings
+        fetch-retry.html            # The one retry loop every API request runs through
+        graphql-envelope.html       # GraphQL {data, errors} envelope reading and error classification
         fetch-once.html             # Single-attempt fetch (normalized result dict)
         classify-error.html         # HTTP error -> (errorClass, waitHintSeconds, errorMessage)
         derive.html                 # Normalized data dict: parameters, identity, memberships, pinned, socials

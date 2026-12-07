@@ -28,27 +28,27 @@
      own default-branch commit count (the authorship ratio's numerator; the
      denominator travels in the snapshot). The repository list is only known
      from the snapshot, which is why this cannot be folded into request 1.
-     Degrades independently: derive-languages.html then weights the contributed
-     repositories by the snapshot's contribution-window commit counts
-     instead, so a failure here never publishes an unweighted row.
+     Degrades independently: derive-languages.html then weights the
+     contributed repositories by the snapshot's contribution-window commit
+     counts instead, so a failure here never publishes an unweighted row.
 
-  Retry machinery: identical to the sibling shortcodes/github-repo module
-  (see its fetch.html for the full rationale) -- 5 attempts, 30s per-attempt
-  timeout, 10s backoff slack, 120s wall-clock budget per endpoint, per-attempt
-  cache keys so a cached error response cannot poison later attempts,
-  early-break on provably-useless error classes, and a host-down circuit
-  breaker (hugo.Store sentinel, tripped only when NO attempt received any
-  HTTP status) so a full API outage costs the build roughly one budget
-  instead of one per call site. Constants are intentionally NOT parameters.
+  Retry machinery: every endpoint runs through github-profile/fetch-retry.html,
+  the module's one retry loop (identical to the sibling shortcodes/github-repo
+  module's): 5 attempts, a 120s wall-clock budget per endpoint, per-attempt
+  cache keys, early-break on provably-useless error classes, and a host-down
+  circuit breaker shared by every call site in the build. The loop returns
+  the last attempt's result and never warns; this partial warns, because only
+  it knows what a failure omits from the card.
 
   GraphQL-specific correctness: the GraphQL endpoint reports failures as
   HTTP 200 with a {data, errors} envelope, and an unknown login arrives as a
   null data.core (not a 404). The retry loop therefore only handles
   TRANSPORT-level failures; after it succeeds, the envelope is inspected
-  exactly once -- an envelope-level failure is an authoritative API answer
-  that a retry within the same build cannot change, so it is classified and
-  degraded without re-entering the loop. A resolved core block with a null
-  byRepo block renders everything except the per-organization rollup.
+  exactly once through github-profile/graphql-envelope.html -- an
+  envelope-level failure is an authoritative API answer that a retry within
+  the same build cannot change, so it is classified and degraded without
+  re-entering the loop. A resolved core block with a null byRepo block
+  renders everything except the per-organization rollup.
 
   Because GraphQL has no anonymous tier, a missing HUGO_GITHUB_TOKEN means
   no request is attempted at all: one build-deduplicated warning, immediate
@@ -116,96 +116,28 @@
   {{- $result = merge $result (dict "degradedReason" "no-token") -}}
 {{- else -}}
 
-{{/* Cache-key token fingerprint. GraphQL failures are HTTP 200 envelopes,
-     which Hugo's response cache stores as successes, so a response produced
-     by a rejected token would otherwise keep serving from cache after the
-     operator fixes the token. Varying the key by a short token digest makes
-     a token change take effect on the next build. Each endpoint's key also
-     carries a digest of its request body (or URL for the GET), because the
-     "key" option REPLACES Hugo's URL+options hash entirely: without the
-     digest, a module update that changes the query shape would keep reading
-     the old-shape cached envelope until the consumer's cache expires. */}}
+{{/* Cache-key token fingerprint, passed to every request's cache key.
+     GraphQL failures are HTTP 200 envelopes, which Hugo's response cache
+     stores as successes, so a response produced by a rejected token would
+     otherwise keep serving from cache after the operator fixes the token.
+     Varying the key by a short token digest makes a token change take
+     effect on the next build. */}}
 {{- $tokenFp := substr (md5 $token) 0 8 -}}
-
-{{/* Retry constants. Mirrors shortcodes/github-repo exactly. */}}
-{{- $attempts := 5 -}}
-{{- $perAttemptTimeoutSec := 30 -}}
-{{- $perAttemptTimeout := printf "%ds" $perAttemptTimeoutSec -}}
-{{- $backoffSlackSec := 10 -}}
-{{- $attemptReserveSec := add $perAttemptTimeoutSec $backoffSlackSec -}}
-{{- $overallBudgetSec := 120 -}}
-{{/* Gate arithmetic runs on a millisecond clock: integer-second deltas
-     truncate, and a pathological alignment could let a boundary attempt
-     slip past the cap by up to a second. */}}
-{{- $attemptReserveMs := mul $attemptReserveSec 1000 -}}
-{{- $overallBudgetMs := mul $overallBudgetSec 1000 -}}
-
-{{/* Early-break classes shared across the endpoint loops. */}}
-{{- $earlyBreakClasses := slice "primary-rate-limit" "auth" "not-found" -}}
-
-{{/* Host-down circuit-breaker sentinel, shared across every call site in
-     the build. Namespaced to this module so it cannot collide with the
-     github-repo sibling when both are imported. */}}
-{{- $hostDownKey := "github-profile:host-down:api.github.com" -}}
 
 {{- $graphqlUrl := "https://api.github.com/graphql" -}}
 
 {{/* ---------- Endpoint 1 of up to 4: GraphQL snapshot ---------- */}}
-{{- $hostDown := hugo.Store.Get $hostDownKey -}}
-{{- $startMs := now.UnixMilli -}}
 {{- $snapBody := partial "github-profile/build-query.html" (dict "kind" "snapshot" "login" $user) -}}
-{{- $snapResult := dict
-  "ok" false
-  "value" nil
-  "statusCode" 0
-  "headers" (dict)
-  "errorClass" "network"
-  "errorMessage" ""
-  "waitHintSeconds" 0
--}}
-{{- $snapAttemptsUsed := 0 -}}
-{{- $snapSawResponse := false -}}
-{{- range $attempt := seq 1 $attempts -}}
-  {{- if $snapResult.ok -}}
-    {{/* Already succeeded; skip remaining attempts. */}}
-  {{- else if $hostDown -}}
-    {{/* Circuit breaker open: the host never responded to an earlier call
-         site this build, so degrade immediately instead of burning another
-         wall-clock budget. */}}
-  {{- else -}}
-    {{- $remainingMs := sub $overallBudgetMs (sub now.UnixMilli $startMs) -}}
-    {{- if lt $remainingMs $attemptReserveMs -}}
-      {{/* The remaining budget cannot fit a full attempt including the
-           deadline-blind backoff slack; stop so the budget stays a hard
-           ceiling. */}}
-    {{- else if and (gt $attempt 1) (in $earlyBreakClasses $snapResult.errorClass) -}}
-      {{/* Provably-useless class; further attempts within this build cannot succeed. */}}
-    {{- else if and (gt $attempt 1) (eq $snapResult.errorClass "secondary-rate-limit") (gt (mul $snapResult.waitHintSeconds 1000) $remainingMs) -}}
-      {{/* Secondary rate-limit reset window exceeds remaining budget. */}}
-    {{- else -}}
-      {{- $cacheKey := printf "github-profile:%s:snapshot:%s:%s:attempt%d" $user $tokenFp (substr (md5 $snapBody) 0 8) $attempt -}}
-      {{- $snapResult = partial "github-profile/fetch-once.html" (dict
-        "url" $graphqlUrl
-        "method" "post"
-        "body" $snapBody
-        "cacheKey" $cacheKey
-        "token" $token
-        "timeout" $perAttemptTimeout
-      ) -}}
-      {{- $snapAttemptsUsed = $attempt -}}
-      {{- if ne $snapResult.statusCode 0 -}}
-        {{- $snapSawResponse = true -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* Trip the circuit breaker only when NO attempt received any HTTP status
-     code -- a host that answered even once (with any status) is reachable,
-     and the problem is then the endpoint or the request, not the host. */}}
-{{- if and (not $hostDown) (not $snapResult.ok) (eq $snapResult.errorClass "network") (eq $snapResult.statusCode 0) (not $snapSawResponse) -}}
-  {{- hugo.Store.Set $hostDownKey true -}}
-{{- end -}}
+{{- $snap := partial "github-profile/fetch-retry.html" (dict
+  "kind" "snapshot"
+  "url" $graphqlUrl
+  "method" "post"
+  "body" $snapBody
+  "user" $user
+  "token" $token
+  "tokenFp" $tokenFp
+) -}}
+{{- $snapResult := $snap.result -}}
 
 {{- if $snapResult.ok -}}
   {{/* Transport succeeded; now inspect the GraphQL envelope exactly once.
@@ -215,25 +147,20 @@
        into core's contributionsCollection when it resolved; when an
        organization policy nulled it, the widget renders without the
        per-organization rollup and warns once. */}}
-  {{- $env := $snapResult.value -}}
-  {{- $gqlErrors := slice -}}
-  {{- with index $env "errors" -}}
-    {{- $gqlErrors = . -}}
-  {{- end -}}
+  {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $snapResult) -}}
+  {{- $gqlErrors := $env.errors -}}
   {{- $gqlUser := "" -}}
   {{- $hasUser := false -}}
   {{- $byRepoCC := "" -}}
   {{- $hasByRepo := false -}}
-  {{- with index $env "data" -}}
-    {{- with index . "core" -}}
-      {{- $gqlUser = . -}}
-      {{- $hasUser = true -}}
-    {{- end -}}
-    {{- with index . "byRepo" -}}
-      {{- with index . "contributionsCollection" -}}
-        {{- $byRepoCC = . -}}
-        {{- $hasByRepo = true -}}
-      {{- end -}}
+  {{- with index $env.data "core" -}}
+    {{- $gqlUser = . -}}
+    {{- $hasUser = true -}}
+  {{- end -}}
+  {{- with index $env.data "byRepo" -}}
+    {{- with index . "contributionsCollection" -}}
+      {{- $byRepoCC = . -}}
+      {{- $hasByRepo = true -}}
     {{- end -}}
   {{- end -}}
   {{- if $hasUser -}}
@@ -252,39 +179,16 @@
         {{- warnf "[github-profile] GitHub GraphQL returned partial data for user %q (%d error(s); first message: %q). Rendering the fields that resolved. See %s" $user (len $gqlErrors) (printf "%v" (index (index $gqlErrors 0) "message")) $position -}}
       {{- end -}}
     {{- else -}}
-      {{- $byRepoMessage := "no error detail" -}}
-      {{- if gt (len $gqlErrors) 0 -}}
-        {{- with index (index $gqlErrors 0) "message" -}}
-          {{- $byRepoMessage = printf "%v" . -}}
-        {{- end -}}
-      {{- end -}}
+      {{- $byRepoMessage := $env.message | default "no error detail" -}}
       {{- warnf "[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user %q (typically an organization policy restricting the token; message: %q). Rendering without the per-organization rollup. See %s" $user $byRepoMessage $position -}}
     {{- end -}}
     {{- $result = merge $result (dict "apiOk" true "user" $gqlUser) -}}
   {{- else -}}
-    {{- $gqlClass := "graphql" -}}
-    {{- $gqlMessage := "GraphQL envelope carried no user data" -}}
-    {{- if gt (len $gqlErrors) 0 -}}
-      {{- $first := index $gqlErrors 0 -}}
-      {{- with index $first "message" -}}
-        {{- $gqlMessage = printf "%v" . -}}
-      {{- end -}}
-      {{- $gqlType := "" -}}
-      {{- with index $first "type" -}}
-        {{- $gqlType = printf "%v" . -}}
-      {{- end -}}
-      {{- if eq $gqlType "NOT_FOUND" -}}
-        {{- $gqlClass = "not-found" -}}
-      {{- else if eq $gqlType "RATE_LIMITED" -}}
-        {{- $gqlClass = "primary-rate-limit" -}}
-      {{- else if in (slice "FORBIDDEN" "INSUFFICIENT_SCOPES") $gqlType -}}
-        {{- $gqlClass = "auth" -}}
-      {{- end -}}
-    {{- end -}}
-    {{- warnf "[github-profile] GitHub GraphQL rejected the profile query for user %q (errorClass=%s, message=%q). Rendering the identity chip. See %s" $user $gqlClass $gqlMessage $position -}}
-    {{- $result = merge $result (dict "degradedReason" $gqlClass) -}}
+    {{- $gqlMessage := $env.message | default "GraphQL envelope carried no user data" -}}
+    {{- warnf "[github-profile] GitHub GraphQL rejected the profile query for user %q (errorClass=%s, message=%q). Rendering the identity chip. See %s" $user $env.errorClass $gqlMessage $position -}}
+    {{- $result = merge $result (dict "degradedReason" $env.errorClass) -}}
   {{- end -}}
-{{- else if $hostDown -}}
+{{- else if $snap.hostDownSkipped -}}
   {{- warnf "[github-profile] Skipping the GitHub API fetch for user %q: api.github.com was marked unreachable earlier in this build. Rendering the identity chip. See %s" $user $position -}}
   {{- $result = merge $result (dict "degradedReason" "host-down") -}}
 {{- else -}}
@@ -292,7 +196,7 @@
   {{- with $snapResult.waitHintSeconds -}}
     {{- $guidanceHint = printf "wait %d seconds and rebuild" . -}}
   {{- end -}}
-  {{- warnf "[github-profile] Failed to fetch the profile of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Hint: %s. See %s" $user $snapAttemptsUsed $snapResult.errorClass $snapResult.statusCode $snapResult.errorMessage $guidanceHint $position -}}
+  {{- warnf "[github-profile] Failed to fetch the profile of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Hint: %s. See %s" $user $snap.attemptsUsed $snapResult.errorClass $snapResult.statusCode $snapResult.errorMessage $guidanceHint $position -}}
   {{- $result = merge $result (dict "degradedReason" $snapResult.errorClass) -}}
 {{- end -}}
 
@@ -305,129 +209,50 @@
     {{- end -}}
   {{- end -}}
   {{- if gt (len $years) 0 -}}
-    {{- $yearsHostDown := hugo.Store.Get $hostDownKey -}}
     {{- $yearsBody := partial "github-profile/build-query.html" (dict "kind" "years" "login" $user "years" $years) -}}
-    {{- $yearsStartMs := now.UnixMilli -}}
-    {{- $yearsResult := dict
-      "ok" false
-      "value" nil
-      "statusCode" 0
-      "headers" (dict)
-      "errorClass" "network"
-      "errorMessage" ""
-      "waitHintSeconds" 0
-    -}}
-    {{- $yearsAttemptsUsed := 0 -}}
-    {{- $yearsSawResponse := false -}}
-    {{- range $attempt := seq 1 $attempts -}}
-      {{- if $yearsResult.ok -}}
-        {{/* Already succeeded; skip remaining attempts. */}}
-      {{- else if $yearsHostDown -}}
-        {{/* Circuit breaker open; degrade immediately. */}}
-      {{- else -}}
-        {{- $remainingMs := sub $overallBudgetMs (sub now.UnixMilli $yearsStartMs) -}}
-        {{- if lt $remainingMs $attemptReserveMs -}}
-          {{/* The remaining budget cannot fit a full attempt including the
-               deadline-blind backoff slack. */}}
-        {{- else if and (gt $attempt 1) (in $earlyBreakClasses $yearsResult.errorClass) -}}
-          {{/* Provably-useless class. */}}
-        {{- else if and (gt $attempt 1) (eq $yearsResult.errorClass "secondary-rate-limit") (gt (mul $yearsResult.waitHintSeconds 1000) $remainingMs) -}}
-          {{/* Reset window exceeds remaining budget. */}}
-        {{- else -}}
-          {{- $cacheKey := printf "github-profile:%s:years:%s:%s:attempt%d" $user $tokenFp (substr (md5 $yearsBody) 0 8) $attempt -}}
-          {{- $yearsResult = partial "github-profile/fetch-once.html" (dict
-            "url" $graphqlUrl
-            "method" "post"
-            "body" $yearsBody
-            "cacheKey" $cacheKey
-            "token" $token
-            "timeout" $perAttemptTimeout
-          ) -}}
-          {{- $yearsAttemptsUsed = $attempt -}}
-          {{- if ne $yearsResult.statusCode 0 -}}
-            {{- $yearsSawResponse = true -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-
-    {{- if and (not $yearsHostDown) (not $yearsResult.ok) (eq $yearsResult.errorClass "network") (eq $yearsResult.statusCode 0) (not $yearsSawResponse) -}}
-      {{- hugo.Store.Set $hostDownKey true -}}
-    {{- end -}}
-
+    {{- $yearsFetch := partial "github-profile/fetch-retry.html" (dict
+      "kind" "years"
+      "url" $graphqlUrl
+      "method" "post"
+      "body" $yearsBody
+      "user" $user
+      "token" $token
+      "tokenFp" $tokenFp
+    ) -}}
+    {{- $yearsResult := $yearsFetch.result -}}
     {{- if $yearsResult.ok -}}
-      {{- $env := $yearsResult.value -}}
-      {{- with index $env "data" -}}
-        {{- with index . "user" -}}
-          {{- $result = merge $result (dict "yearTotals" .) -}}
-        {{- end -}}
+      {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $yearsResult) -}}
+      {{- with index $env.data "user" -}}
+        {{- $result = merge $result (dict "yearTotals" .) -}}
       {{- end -}}
       {{- if not $result.yearTotals -}}
         {{- warnf "[github-profile] The all-time history query for user %q returned no data; falling back to the rolling-year totals. See %s" $user $position -}}
       {{- end -}}
-    {{- else if $yearsHostDown -}}
+    {{- else if $yearsFetch.hostDownSkipped -}}
       {{- warnf "[github-profile] Skipping the all-time history fetch for user %q: api.github.com was marked unreachable earlier in this build. Falling back to the rolling-year totals. See %s" $user $position -}}
     {{- else -}}
-      {{- warnf "[github-profile] Failed to fetch the all-time history of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Falling back to the rolling-year totals. See %s" $user $yearsAttemptsUsed $yearsResult.errorClass $yearsResult.statusCode $yearsResult.errorMessage $position -}}
+      {{- warnf "[github-profile] Failed to fetch the all-time history of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Falling back to the rolling-year totals. See %s" $user $yearsFetch.attemptsUsed $yearsResult.errorClass $yearsResult.statusCode $yearsResult.errorMessage $position -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
 
 {{/* ---------- Endpoint 3: lifetime merged-PR count (mergedPrs=true only) ---------- */}}
 {{- if and $wantMergedPrs $result.apiOk -}}
-  {{- $searchHostDown := hugo.Store.Get $hostDownKey -}}
   {{/* GitHub logins are restricted to alphanumerics and hyphens, so the
        login needs no URL escaping; the + separators encode the spaces
        between search qualifiers. total_count is authoritative even beyond
        the Search API's 1,000-item retrieval cap, and it is the only field
        read. */}}
   {{- $searchUrl := printf "https://api.github.com/search/issues?q=author%%3A%s+is%%3Apr+is%%3Amerged&per_page=1" $user -}}
-  {{- $searchStartMs := now.UnixMilli -}}
-  {{- $searchResult := dict
-    "ok" false
-    "value" nil
-    "statusCode" 0
-    "headers" (dict)
-    "errorClass" "network"
-    "errorMessage" ""
-    "waitHintSeconds" 0
-  -}}
-  {{- $searchAttemptsUsed := 0 -}}
-  {{- $searchSawResponse := false -}}
-  {{- range $attempt := seq 1 $attempts -}}
-    {{- if $searchResult.ok -}}
-      {{/* Already succeeded; skip remaining attempts. */}}
-    {{- else if $searchHostDown -}}
-      {{/* Circuit breaker open; degrade immediately. */}}
-    {{- else -}}
-      {{- $remainingMs := sub $overallBudgetMs (sub now.UnixMilli $searchStartMs) -}}
-      {{- if lt $remainingMs $attemptReserveMs -}}
-        {{/* The remaining budget cannot fit a full attempt including the
-             deadline-blind backoff slack. */}}
-      {{- else if and (gt $attempt 1) (in $earlyBreakClasses $searchResult.errorClass) -}}
-        {{/* Provably-useless class. */}}
-      {{- else if and (gt $attempt 1) (eq $searchResult.errorClass "secondary-rate-limit") (gt (mul $searchResult.waitHintSeconds 1000) $remainingMs) -}}
-        {{/* Reset window exceeds remaining budget. */}}
-      {{- else -}}
-        {{- $cacheKey := printf "github-profile:%s:merged-prs:%s:%s:attempt%d" $user $tokenFp (substr (md5 $searchUrl) 0 8) $attempt -}}
-        {{- $searchResult = partial "github-profile/fetch-once.html" (dict
-          "url" $searchUrl
-          "cacheKey" $cacheKey
-          "token" $token
-          "timeout" $perAttemptTimeout
-        ) -}}
-        {{- $searchAttemptsUsed = $attempt -}}
-        {{- if ne $searchResult.statusCode 0 -}}
-          {{- $searchSawResponse = true -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-
-  {{- if and (not $searchHostDown) (not $searchResult.ok) (eq $searchResult.errorClass "network") (eq $searchResult.statusCode 0) (not $searchSawResponse) -}}
-    {{- hugo.Store.Set $hostDownKey true -}}
-  {{- end -}}
-
+  {{- $search := partial "github-profile/fetch-retry.html" (dict
+    "kind" "merged-prs"
+    "url" $searchUrl
+    "method" "GET"
+    "user" $user
+    "token" $token
+    "tokenFp" $tokenFp
+  ) -}}
+  {{- $searchResult := $search.result -}}
   {{- if $searchResult.ok -}}
     {{/* The count is remote-derived, so the cast is try-wrapped and a bad
          value degrades to the metric being hidden instead of failing the
@@ -439,10 +264,10 @@
         {{- end -}}
       {{- end -}}
     {{- end -}}
-  {{- else if $searchHostDown -}}
+  {{- else if $search.hostDownSkipped -}}
     {{- warnf "[github-profile] Skipping the merged-PR count fetch for user %q: api.github.com was marked unreachable earlier in this build. Hiding that metric. See %s" $user $position -}}
   {{- else -}}
-    {{- warnf "[github-profile] Failed to fetch the merged-PR count for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Hiding that metric; note the Search API has its own 30-requests/minute limit. See %s" $user $searchAttemptsUsed $searchResult.errorClass $searchResult.statusCode $searchResult.errorMessage $position -}}
+    {{- warnf "[github-profile] Failed to fetch the merged-PR count for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Hiding that metric; note the Search API has its own 30-requests/minute limit. See %s" $user $search.attemptsUsed $searchResult.errorClass $searchResult.statusCode $searchResult.errorMessage $position -}}
   {{- end -}}
 {{- end -}}
 
@@ -460,64 +285,25 @@
     {{- end -}}
   {{- end -}}
   {{- if and $uid (gt (len $authorshipRepos) 0) -}}
-    {{- $authHostDown := hugo.Store.Get $hostDownKey -}}
     {{- $authBody := partial "github-profile/build-query.html" (dict "kind" "authorship" "uid" $uid "repos" $authorshipRepos) -}}
-    {{- $authStartMs := now.UnixMilli -}}
-    {{- $authResult := dict
-      "ok" false
-      "value" nil
-      "statusCode" 0
-      "headers" (dict)
-      "errorClass" "network"
-      "errorMessage" ""
-      "waitHintSeconds" 0
-    -}}
-    {{- $authAttemptsUsed := 0 -}}
-    {{- $authSawResponse := false -}}
-    {{- range $attempt := seq 1 $attempts -}}
-      {{- if $authResult.ok -}}
-        {{/* Already succeeded; skip remaining attempts. */}}
-      {{- else if $authHostDown -}}
-        {{/* Circuit breaker open; degrade immediately. */}}
-      {{- else -}}
-        {{- $remainingMs := sub $overallBudgetMs (sub now.UnixMilli $authStartMs) -}}
-        {{- if lt $remainingMs $attemptReserveMs -}}
-          {{/* The remaining budget cannot fit a full attempt including the
-               deadline-blind backoff slack. */}}
-        {{- else if and (gt $attempt 1) (in $earlyBreakClasses $authResult.errorClass) -}}
-          {{/* Provably-useless class. */}}
-        {{- else if and (gt $attempt 1) (eq $authResult.errorClass "secondary-rate-limit") (gt (mul $authResult.waitHintSeconds 1000) $remainingMs) -}}
-          {{/* Reset window exceeds remaining budget. */}}
-        {{- else -}}
-          {{- $cacheKey := printf "github-profile:%s:authorship:%s:%s:attempt%d" $user $tokenFp (substr (md5 $authBody) 0 8) $attempt -}}
-          {{- $authResult = partial "github-profile/fetch-once.html" (dict
-            "url" $graphqlUrl
-            "method" "post"
-            "body" $authBody
-            "cacheKey" $cacheKey
-            "token" $token
-            "timeout" $perAttemptTimeout
-          ) -}}
-          {{- $authAttemptsUsed = $attempt -}}
-          {{- if ne $authResult.statusCode 0 -}}
-            {{- $authSawResponse = true -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-
-    {{- if and (not $authHostDown) (not $authResult.ok) (eq $authResult.errorClass "network") (eq $authResult.statusCode 0) (not $authSawResponse) -}}
-      {{- hugo.Store.Set $hostDownKey true -}}
-    {{- end -}}
-
+    {{- $auth := partial "github-profile/fetch-retry.html" (dict
+      "kind" "authorship"
+      "url" $graphqlUrl
+      "method" "post"
+      "body" $authBody
+      "user" $user
+      "token" $token
+      "tokenFp" $tokenFp
+    ) -}}
+    {{- $authResult := $auth.result -}}
     {{- if $authResult.ok -}}
       {{/* Decode the aliased blocks back to repositories by index: alias r<i>
            names $authorshipRepos position i, which build-query.html preserves
            even across a skipped invalid entry. A nulled block (renamed or
            restricted repository) leaves its repository out of the map, and a
            count that fails the int cast does the same -- absence means "no
-           usable numerator here", which derive-languages.html answers with its
-           per-repository fallback, while a resolved count of 0 is a real
+           usable numerator here", which derive-languages.html answers with
+           its per-repository fallback, while a resolved count of 0 is a real
            measurement and MUST survive the decode.
 
            Success is at least ONE resolved repository, not the presence of a
@@ -525,19 +311,16 @@
            a 200 whose blocks are ALL null with no errors entry, and blessing
            that as authorshipOk would degrade every numerator to the window
            fallback with nothing in the log saying so. */}}
-      {{- $env := $authResult.value -}}
+      {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $authResult) -}}
       {{- $authorship := dict -}}
-      {{- with index $env "data" -}}
-        {{- $data := . -}}
-        {{- range $i, $repoName := $authorshipRepos -}}
-          {{- with index $data (printf "r%d" $i) -}}
-            {{- with index . "defaultBranchRef" -}}
-              {{- with index . "target" -}}
-                {{- with index . "mine" -}}
-                  {{- $t := try (int (index . "totalCount")) -}}
-                  {{- if not $t.Err -}}
-                    {{- $authorship = merge $authorship (dict $repoName $t.Value) -}}
-                  {{- end -}}
+      {{- range $i, $repoName := $authorshipRepos -}}
+        {{- with index $env.data (printf "r%d" $i) -}}
+          {{- with index . "defaultBranchRef" -}}
+            {{- with index . "target" -}}
+              {{- with index . "mine" -}}
+                {{- $t := try (int (index . "totalCount")) -}}
+                {{- if not $t.Err -}}
+                  {{- $authorship = merge $authorship (dict $repoName $t.Value) -}}
                 {{- end -}}
               {{- end -}}
             {{- end -}}
@@ -549,10 +332,10 @@
       {{- else -}}
         {{- warnf "[github-profile] The authorship query for user %q resolved none of its %d repositories; weighting the worked-in language row by contribution-window commit counts instead. See %s" $user (len $authorshipRepos) $position -}}
       {{- end -}}
-    {{- else if $authHostDown -}}
+    {{- else if $auth.hostDownSkipped -}}
       {{- warnf "[github-profile] Skipping the authorship fetch for user %q: api.github.com was marked unreachable earlier in this build. Weighting the worked-in language row by contribution-window commit counts instead. See %s" $user $position -}}
     {{- else -}}
-      {{- warnf "[github-profile] Failed to fetch the authorship counts for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Weighting the worked-in language row by contribution-window commit counts instead. See %s" $user $authAttemptsUsed $authResult.errorClass $authResult.statusCode $authResult.errorMessage $position -}}
+      {{- warnf "[github-profile] Failed to fetch the authorship counts for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Weighting the worked-in language row by contribution-window commit counts instead. See %s" $user $auth.attemptsUsed $authResult.errorClass $authResult.statusCode $authResult.errorMessage $position -}}
     {{- end -}}
   {{- else if gt (len $authorshipRepos) 0 -}}
     {{/* Repositories to weight but no id to weight them by: the snapshot
