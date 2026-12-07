@@ -10,11 +10,12 @@
 # those templates produce. The runners export a placeholder HUGO_GITHUB_TOKEN,
 # which the module checks before any request and the seam never sends.
 #
-# The suite builds this site FOUR times: plain and with --minify, because the
+# The suite builds this site FIVE times: plain and with --minify, because the
 # defect it pins (a whitespace text node eating the note separator's leading
-# space) is invisible without the minifier; with origin.toml layered on, for
-# the one build that fetches an avatar; and with failure.toml layered on, for
-# the pages whose requests fail.
+# space) is invisible without the minifier; with east.toml layered on, for the
+# site time zone east of UTC; with origin.toml layered on, for the one build
+# that fetches an avatar; and with failure.toml layered on, for the pages whose
+# requests fail.
 baseURL = 'https://fixture.example/'
 title = 'GitHub Profile Fixture'
 defaultContentLanguage = 'en'

@@ -69,7 +69,9 @@
        and days derived from it (never a literal), so the relative ladder's
        rungs the card itself never reaches are pinned whenever the suite runs,
        in this page's language. "edge" is one second before the build day
-       begins, which a calendar-day difference reads as yesterday. */}}
+       begins, which a calendar-day difference reads as yesterday. "zone" is
+       the offset a date without one takes on this site, which names the
+       site's time zone the labels were computed under. */}}
   {{- $day := time.AsTime $buildDay "UTC" -}}
   {{- $relative := dict "edge" (partial "github-profile/relative-time.html" (dict "iso" (printf "%sT23:59:59Z" (($day.AddDate 0 0 -1).Format "2006-01-02")) "day" $buildDay)) -}}
   {{- range $n := slice 0 1 5 40 400 800 -}}
@@ -77,7 +79,7 @@
   {{- end -}}
   <div
     id="fixture-as-of"
-    data-as-of-probe="{{ jsonify (dict "day" $buildDay "dateLabel" (partial "github-profile/time-label.html" (dict "iso" $buildDay "mode" "date")) "relative" $relative) | base64Encode }}"
+    data-as-of-probe="{{ jsonify (dict "day" $buildDay "zone" ((time.AsTime "2026-01-01").Format "-07:00") "dateLabel" (partial "github-profile/time-label.html" (dict "iso" $buildDay "mode" "date")) "relative" $relative) | base64Encode }}"
   ></div>
   {{/* The compact-count probe: the module's own helper, fed counts on both
        sides of each compact tier and of each rounding step, in this page's

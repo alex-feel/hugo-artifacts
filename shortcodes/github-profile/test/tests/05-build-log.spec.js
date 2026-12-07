@@ -1,4 +1,4 @@
-// The captured Hugo build logs: the two offline builds must be silent, and the
+// The captured Hugo build logs: the offline builds must be silent, and the
 // failure build must say exactly what its pages cause and nothing else.
 //
 // run-tests.sh already fails the run on a deprecation, an ERROR or a missing

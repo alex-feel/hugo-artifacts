@@ -375,7 +375,7 @@ The sentence always shows the commit count, so the variant sends the paged work 
 
 The module cannot build standalone -- Hugo builds require a consuming site -- so [`test/`](test/) ships a fixture site plus Node build-output assertions. The fixture answers every GitHub request offline: it shadows `github-profile/fetch-once.html`, the module's single network attempt, with canned responses per request, so `fetch.html` and its request partials -- the window, the page chains, the retries and every warning -- the derive partials, `render.html` and every section partial run for real with no network access and only a placeholder `HUGO_GITHUB_TOKEN`.
 
-It is the only suite in this repository that builds with `--minify`, and that is the point of it. The strip's separators carry their punctuation and spacing as real text inside dedicated elements so an HTML-to-text extractor reads the metrics as sentences rather than as one glued run -- and a whitespace defect in that text layer is **invisible in an unminified build**, because Hugo's minifier is what relocates and deletes the spacing. The suite therefore builds the same fixture plainly and with `--minify` and asserts the published bytes of both, beside an origin-backed build for the fetched avatar and a failure build whose pages make requests fail. Run it with Node.js 22+:
+It is the only suite in this repository that builds with `--minify`, and that is the point of it. The strip's separators carry their punctuation and spacing as real text inside dedicated elements so an HTML-to-text extractor reads the metrics as sentences rather than as one glued run -- and a whitespace defect in that text layer is **invisible in an unminified build**, because Hugo's minifier is what relocates and deletes the spacing. The suite therefore builds the same fixture plainly and with `--minify` and asserts the published bytes of both, beside a plain build under a site time zone east of UTC (where a date parsed in the site's zone would start on the previous UTC day), an origin-backed build for the fetched avatar and a failure build whose pages make requests fail. Run it with Node.js 22+:
 
 ```bash
 bash shortcodes/github-profile/test/run-tests.sh   # or run-tests.cmd on Windows
@@ -447,5 +447,5 @@ shortcodes/github-profile/
         compact-number.html         # Number formatting (1500 -> "1.5k")
         compact-count.html          # A compact number with the unit word for the number it prints
         icon.html                   # Centralized SVG icon rendering
-  test/                             # Validation suite: four builds of one offline fixture. See test/README.md.
+  test/                             # Validation suite: five builds of one offline fixture. See test/README.md.
 ```

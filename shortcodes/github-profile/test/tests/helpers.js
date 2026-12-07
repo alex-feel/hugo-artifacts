@@ -4,8 +4,11 @@
 // The runner publishes the SAME fixture in two offline builds --
 // FIXTURE_PUBLIC (a plain build) and FIXTURE_PUBLIC_MINIFIED (the same
 // fixture built with --minify) --
-// because the defect this suite pins is invisible in the plain build. Two
-// more builds have specs of their own: the origin build (14-avatar-fetch) and
+// because the defect this suite pins is invisible in the plain build. A third
+// offline build, FIXTURE_PUBLIC_EAST, runs the plain build with the site's
+// time zone east of UTC, where a date parsed in the site's zone starts on the
+// previous UTC day; every spec that loops over the offline builds reads it
+// too. Two more builds have specs of their own: the origin build (14-avatar-fetch) and
 // the failure build, whose pages make requests fail (FAILURE_BUILD below). Hugo's
 // minifier collapses each run of whitespace to a single character and then
 // deletes any whitespace that immediately follows it, even across a tag
@@ -27,12 +30,15 @@ export const normalDir = resolve(process.env.FIXTURE_PUBLIC ?? 'fixture/public/n
 export const minifiedDir = resolve(
   process.env.FIXTURE_PUBLIC_MINIFIED ?? 'fixture/public/minified',
 );
+export const eastDir = resolve(process.env.FIXTURE_PUBLIC_EAST ?? 'fixture/public/east');
 
-// Every spec that must hold in both trees ranges over this, so a new build
-// never has to be wired into each spec by hand.
+// Every spec that must hold in every offline tree ranges over this, so a new
+// build never has to be wired into each spec by hand. The minified build stays
+// at index 1, which the specs reading the minified tree alone rely on.
 export const BUILDS = [
   {name: 'normal', dir: normalDir, logKey: 'HUGO_BUILD_LOG'},
   {name: 'minified', dir: minifiedDir, logKey: 'HUGO_BUILD_LOG_MINIFIED'},
+  {name: 'east', dir: eastDir, logKey: 'HUGO_BUILD_LOG_EAST'},
 ];
 
 // The build whose content directory is content-failure/: every page there makes

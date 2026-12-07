@@ -9,10 +9,14 @@
   is the day, and a phrase like "2 hours ago" would be wrong within hours of
   the build. Both endpoints are truncated to their UTC calendar date and
   re-parsed in UTC explicitly, which keeps the difference an exact multiple of
-  86400 seconds regardless of the site's timeZone setting or DST. The second
-  endpoint is the build day the caller passes, never `now`, so a build that
-  runs across UTC midnight publishes a phrase that agrees with the date in
-  the markup beside it. A future date maps to "today".
+  86400 seconds regardless of the site's timeZone setting or DST. The input
+  is parsed in UTC as well: an offset it carries still wins, and a bare date
+  is the UTC day github-profile/build-day.html produces, which the site's
+  time zone would otherwise start on the previous UTC day east of UTC and
+  read as "yesterday" on the build day itself. The second endpoint is the
+  build day the caller passes, never `now`, so a build that runs across UTC
+  midnight publishes a phrase that agrees with the date in the markup beside
+  it. A future date maps to "today".
 
   Every phrase resolves through the shipped github_profile_* i18n keys
   (plural forms selected by CLDR rules from the integer count) with English
@@ -26,7 +30,7 @@
 */}}
 
 {{- $result := "" -}}
-{{- $t := try (time.AsTime .iso) -}}
+{{- $t := try (time.AsTime .iso "UTC") -}}
 {{- if not $t.Err -}}
   {{- with $t.Value -}}
     {{- $thenMid := time.AsTime (.UTC.Format "2006-01-02") "UTC" -}}

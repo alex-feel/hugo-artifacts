@@ -9,7 +9,10 @@
 // from a literal -- so the strings hold whenever the suite runs. The ladder
 // counts CALENDAR days between UTC dates, never hours: a timestamp one second
 // before the build day begins is "yesterday", where a difference of the raw
-// timestamps would still read "today".
+// timestamps would still read "today". The same strings hold in the build
+// whose site time zone lies east of UTC: there a bare date parsed in the
+// site's zone starts on the previous UTC day, and every rung would read one
+// day older.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {BUILDS, QUERY_PAGE, RU_QUERY_PAGE, page} from './helpers.js';
@@ -40,6 +43,14 @@ const EXPECTED = {
     edge: 'вчера',
   },
 };
+
+test('one offline build runs east of UTC, the others in UTC', () => {
+  // Anti-vacuity for the ladder below: without a build whose zone moves a
+  // bare date off its UTC day, a ladder that parses in the site's zone would
+  // pass in every build.
+  const zones = Object.fromEntries(BUILDS.map((b) => [b.name, probe(b.dir, QUERY_PAGE).zone]));
+  assert.deepEqual(zones, {normal: '+00:00', minified: '+00:00', east: '+03:00'});
+});
 
 for (const build of BUILDS) {
   test(`[${build.name}] the ladder counts calendar days in both languages`, () => {

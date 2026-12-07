@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# Builds the github-profile fixture FOUR TIMES from the SAME fixture
-# directory -- plain, with --minify, origin-backed, and failure -- and runs the
-# Node build-output assertion suite against all four. The defect the first
-# pair exists to pin (Hugo's --minify collapsing the note separator's leading
-# space across a tag boundary) is invisible without the minified build, which
-# is why both offline builds are mandatory and the specs receive both
-# destinations. The third build layers fixture/origin.toml over the same
-# configuration and is the ONE build that fetches: its avatar-fetch page
+# Builds the github-profile fixture FIVE TIMES from the SAME fixture
+# directory -- plain, with --minify, east of UTC, origin-backed, and failure --
+# and runs the Node build-output assertion suite against all five. The defect
+# the first pair exists to pin (Hugo's --minify collapsing the note
+# separator's leading space across a tag boundary) is invisible without the
+# minified build, which is why both offline builds are mandatory and the specs
+# receive both destinations. The third layers fixture/east.toml, which moves
+# the site's time zone east of UTC, where a date parsed in the site's zone
+# starts on the previous UTC day. The fourth layers fixture/origin.toml over
+# the same configuration and is the ONE build that fetches: its avatar-fetch page
 # renders the shared avatar partial's fetch success arm -- including the
 # false arm of the templates.Exists probe for the OPTIONAL url-retirement
 # sibling, which only a site importing github-profile ALONE can take. The
-# fourth layers fixture/failure.toml, which swaps in content-failure/: pages
+# fifth layers fixture/failure.toml, which swaps in content-failure/: pages
 # whose requests fail, so its log carries the warnings the module emits then,
-# while the other three builds stay silent.
+# while the other four builds stay silent.
 #
 # Follows the repository's hugo process lifecycle rule with a pre-launch
 # process check and belt-and-suspenders cleanup afterward.
@@ -29,6 +31,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FIXTURE_DIR="$HERE/fixture"
 LOG_FILE="$HERE/hugo-build.log"
 LOG_FILE_MINIFIED="$HERE/hugo-build-minified.log"
+LOG_FILE_EAST="$HERE/hugo-build-east.log"
 LOG_FILE_ORIGIN="$HERE/hugo-build-origin.log"
 LOG_FILE_FAILURE="$HERE/hugo-build-failure.log"
 ORIGIN_LOG="$HERE/fixture-origin.log"
@@ -63,7 +66,7 @@ cleanup_exit() {
 }
 cleanup_interrupted() {
   cleanup_exit
-  rm -f "$LOG_FILE" "$LOG_FILE_MINIFIED" "$LOG_FILE_ORIGIN" "$LOG_FILE_FAILURE" "$ORIGIN_LOG"
+  rm -f "$LOG_FILE" "$LOG_FILE_MINIFIED" "$LOG_FILE_EAST" "$LOG_FILE_ORIGIN" "$LOG_FILE_FAILURE" "$ORIGIN_LOG"
 }
 
 cd "$HERE"
@@ -144,6 +147,7 @@ rm -rf "$FIXTURE_DIR/public"
 
 build "$FIXTURE_DIR" public/normal "$LOG_FILE" ""
 build "$FIXTURE_DIR" public/minified "$LOG_FILE_MINIFIED" "--minify"
+build "$FIXTURE_DIR" public/east "$LOG_FILE_EAST" "--config hugo.toml,east.toml"
 
 # ---- The origin-backed build ----
 # The origin serves only this build and is stopped right after it, with the
@@ -169,10 +173,12 @@ build "$FIXTURE_DIR" public/failure "$LOG_FILE_FAILURE" "--config hugo.toml,fail
 
 export FIXTURE_PUBLIC="$FIXTURE_DIR/public/normal"
 export FIXTURE_PUBLIC_MINIFIED="$FIXTURE_DIR/public/minified"
+export FIXTURE_PUBLIC_EAST="$FIXTURE_DIR/public/east"
 export FIXTURE_PUBLIC_ORIGIN="$FIXTURE_DIR/public/origin"
 export FIXTURE_PUBLIC_FAILURE="$FIXTURE_DIR/public/failure"
 export HUGO_BUILD_LOG="$LOG_FILE"
 export HUGO_BUILD_LOG_MINIFIED="$LOG_FILE_MINIFIED"
+export HUGO_BUILD_LOG_EAST="$LOG_FILE_EAST"
 export HUGO_BUILD_LOG_ORIGIN="$LOG_FILE_ORIGIN"
 export HUGO_BUILD_LOG_FAILURE="$LOG_FILE_FAILURE"
 

@@ -1,7 +1,8 @@
 @echo off
-rem Builds the github-profile fixture FOUR TIMES from the SAME fixture
-rem directory -- plain, with --minify, origin-backed, and failure -- and runs
-rem the Node build-output assertion suite against all four. Windows mirror of
+rem Builds the github-profile fixture FIVE TIMES from the SAME fixture
+rem directory -- plain, with --minify, east of UTC, origin-backed, and
+rem failure -- and runs the Node build-output assertion suite against all
+rem five. Windows mirror of
 rem run-tests.sh: pre-launch process check, then a hard fail on any
 rem deprecation, error, or missing-layout line in any build log. The failure
 rem build swaps in content-failure\, whose pages make requests fail, so its
@@ -41,6 +42,7 @@ if not exist "%~dp0node_modules" (
 
 set LOG_FILE=%~dp0hugo-build.log
 set LOG_FILE_MINIFIED=%~dp0hugo-build-minified.log
+set LOG_FILE_EAST=%~dp0hugo-build-east.log
 set LOG_FILE_ORIGIN=%~dp0hugo-build-origin.log
 set LOG_FILE_FAILURE=%~dp0hugo-build-failure.log
 set ORIGIN_LOG=%~dp0fixture-origin.log
@@ -72,6 +74,13 @@ hugo --gc --logLevel info --cleanDestinationDir --minify --destination public\mi
 if errorlevel 1 (
   echo hugo build failed ^(public\minified^):
   type "%LOG_FILE_MINIFIED%"
+  popd
+  exit /b 1
+)
+hugo --gc --logLevel info --config hugo.toml,east.toml --cleanDestinationDir --destination public\east > "%LOG_FILE_EAST%" 2>&1
+if errorlevel 1 (
+  echo hugo build failed ^(public\east^):
+  type "%LOG_FILE_EAST%"
   popd
   exit /b 1
 )
@@ -112,7 +121,7 @@ if errorlevel 1 (
 )
 popd
 
-for %%L in ("%LOG_FILE%" "%LOG_FILE_MINIFIED%" "%LOG_FILE_ORIGIN%" "%LOG_FILE_FAILURE%") do (
+for %%L in ("%LOG_FILE%" "%LOG_FILE_MINIFIED%" "%LOG_FILE_EAST%" "%LOG_FILE_ORIGIN%" "%LOG_FILE_FAILURE%") do (
   findstr /I "deprecat" %%L >nul 2>&1
   if not errorlevel 1 (
     echo Hugo reported deprecations in %%L:
@@ -135,10 +144,12 @@ for %%L in ("%LOG_FILE%" "%LOG_FILE_MINIFIED%" "%LOG_FILE_ORIGIN%" "%LOG_FILE_FA
 
 set FIXTURE_PUBLIC=%~dp0fixture\public\normal
 set FIXTURE_PUBLIC_MINIFIED=%~dp0fixture\public\minified
+set FIXTURE_PUBLIC_EAST=%~dp0fixture\public\east
 set FIXTURE_PUBLIC_ORIGIN=%~dp0fixture\public\origin
 set FIXTURE_PUBLIC_FAILURE=%~dp0fixture\public\failure
 set HUGO_BUILD_LOG=%LOG_FILE%
 set HUGO_BUILD_LOG_MINIFIED=%LOG_FILE_MINIFIED%
+set HUGO_BUILD_LOG_EAST=%LOG_FILE_EAST%
 set HUGO_BUILD_LOG_ORIGIN=%LOG_FILE_ORIGIN%
 set HUGO_BUILD_LOG_FAILURE=%LOG_FILE_FAILURE%
 

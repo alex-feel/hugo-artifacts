@@ -13,7 +13,7 @@
 // module alone, succeeding, and rendering the fetched copy is that arm's
 // subject.
 //
-// The two offline builds keep their own arm: the fixture's seam answers the
+// The offline builds keep their own arm: the fixture's seam answers the
 // origin login with an empty avatar URL there, so the identity renders with no
 // image, nothing fetched and nothing logged, which is what lets the page sit in
 // the shared content directory without costing the offline logs their silence.
