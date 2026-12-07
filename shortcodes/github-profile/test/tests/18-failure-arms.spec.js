@@ -11,10 +11,10 @@
 // work request -- the pages forbid them, so the seam fails the build if one
 // is sent -- and omits every commit-derived number. A failed yearly request
 // under history="all" falls back to the last 12 months and says so.
-// 05-build-log.spec.js pins the one warning each page causes; the two pages
-// whose failing key would fail a later request too also read their own
-// warnings here, because one warning there is what shows the later request
-// was never sent.
+// 05-build-log.spec.js pins the one warning each page causes; the three pages
+// whose failing or refusing key would match a later request too also read
+// their own warnings here, because one warning there is what shows the later
+// request was never sent.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
