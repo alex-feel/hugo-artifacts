@@ -20,6 +20,12 @@ baseURL = 'https://widgets.example/'
 title = 'Agent Readiness Widgets Fixture'
 locale = 'en-us'
 
+# The github-profile widget fetches GitHub at render time, and Hugo aborts a
+# page whose render outlasts the site's `timeout` (default 60s), which would
+# fail this build. The module's README states the timeout a consuming site
+# needs, and this fixture is such a site.
+timeout = '300s'
+
 [outputs]
   home = ['html']
   section = ['html']
