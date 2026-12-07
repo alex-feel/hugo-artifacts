@@ -7,6 +7,6 @@
 # they would against GitHub.
 #
 # Those pages live in their own content directory because their warnings are
-# the point: the three other builds must stay silent, and a spec asserts this
+# the point: the four other builds must stay silent, and a spec asserts this
 # build's log carries exactly the warnings its pages cause and nothing else.
 contentDir = 'content-failure'

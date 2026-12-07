@@ -11,7 +11,7 @@
 // Warnings matter here specifically because this module degrades gracefully by
 // design: a failed fetch, a missing token or an unparsable payload all warn and
 // fall back rather than breaking the build. The fixture answers every request
-// through a shadowed transport, so a warning in either offline log means a
+// through a shadowed transport, so a warning in any offline log means a
 // request failed or went unanswered and some assertion elsewhere in this suite
 // is passing against a degraded rendering instead of the real one.
 //
