@@ -41,9 +41,11 @@
     date rather than relative, so a site that rebuilds rarely never shows a
     stale phrase. Default: "date"
   - org-rollup-limit (int, optional): How many rollup rows render, top-N by
-    the sum of the numbers each row shows. 0 renders every row. A truncated list says so: it carries its
-    pre-cap total in data-total and renders a visible localized remainder
-    note. Default: 10
+    the sum of the numbers each row shows. 0 renders every row. A truncated
+    list says so: it carries its pre-cap total in data-total and renders a
+    visible localized remainder note -- except after a failed or withheld
+    work request, when the owner count is unknown and the list carries
+    neither. Default: 10
   - org-rollup-owners (string, optional): Which owner types the rollup
     keeps. "all" (organizations and user accounts alike) or "organizations"
     (rows owned by individual user accounts are dropped before the cap, so
