@@ -23,7 +23,17 @@
 // swallowed, and an extra one is a failure no page asked for.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILDS, FAILURE_BUILD, FAILURE_PAGES, buildLog, contentLine, logLines} from './helpers.js';
+import {
+  BUILDS,
+  FAILURE_BUILD,
+  FAILURE_PAGES,
+  buildLog,
+  contentLine,
+  logLines,
+  page,
+  replayedYears,
+  statedBuildDay,
+} from './helpers.js';
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -62,6 +72,12 @@ const WORK_AND_FOOTPRINT_OMITTED = `Skipping the remaining work requests and omi
 const MIXED_WITHHELD = `[github-profile] GitHub withheld 1 of 3 entries (mixed-org/kept) in the default-branch history request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'mixed-org/kept'."). Omitting the commit counts of mixed-org, the headline commit count, the external repositories and organizations, the contributed list, ${ROLLUP}, the activity score and the worked-in language row.`;
 const MIXED_COMMITS_WITHHELD = `[github-profile] GitHub withheld 1 of 1 entries (other-org/tracker#5) in the pull-request commit request for user "fixture-mixed" (message: "Could not resolve to a Repository with the name 'other-org/tracker'."). Omitting the commit counts of other-org, the headline commit count, the activity score and the worked-in language row.`;
 const WIDE = Array.from({length: 10}, (_, i) => `wide-org/r${String(i + 1).padStart(2, '0')}`);
+// The contribution years the seam answers for fixture-dev on the failure
+// build's day, whose latest is that day's year.
+const YEARS = replayedYears(
+  'fixture-dev',
+  statedBuildDay(page(FAILURE_BUILD.dir, 'years/index.html')),
+);
 const RESTRICTED =
   '[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user "fixture-restricted" (typically an organization policy restricting the token; message: "Although you appear to have the correct authorization credentials, the `fixture-labs` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited."). Rendering without the per-organization rollup, the external repositories and organizations, the contributed list, the commit counts, the activity score and the worked-in language row.';
 
@@ -87,11 +103,11 @@ const FAILURE_WARNINGS = [
     'withheld.md',
   ),
   warning(
-    `[github-profile] Failed to fetch the yearly contribution totals for 2023-2025 of user "fixture-dev" ${SERVER}. Falling back to the last 12 months for every number on the card.`,
+    `[github-profile] Failed to fetch the yearly contribution totals for ${YEARS[0]}-${YEARS.at(-1)} of user "fixture-dev" ${SERVER}. Falling back to the last 12 months for every number on the card.`,
     'years.md',
   ),
   warning(
-    `[github-profile] Failed to fetch pull-request page 1 (year 2023) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
+    `[github-profile] Failed to fetch pull-request page 1 (year ${YEARS[0]}) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
     'pr-chain.md',
   ),
   warning(

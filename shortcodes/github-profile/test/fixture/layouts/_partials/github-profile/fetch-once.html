@@ -45,6 +45,14 @@
     for the history requests: the denominators differ by period, so a
     request carrying the wrong period asks for answers nothing is canned
     for, or for different ones.
+  The canned years are replayed on the build day: the seam moves a login's
+  canned contributionYears by the same number of years, so the latest one is
+  the build day's year, as on a live profile, and answers a yearly block or a
+  pull-request chain of a moved year with the canned answer of the year it was
+  moved from. The build year's chain therefore runs to the build day, and a
+  canned latest year whose chain names the window chain keeps one answer for
+  both, which it must on December 31, when the window is the build year and
+  the two requests are the same.
   A string where an answer is expected names another scope of the same table,
   whose answer applies. Two shorthands keep a profile with thousands of
   entries short: a history page whose nodes is a number N answers N commits
@@ -52,13 +60,24 @@
   pull-request page whose nodes is a map of
   "count" N and "pullRequest" P answers N copies of the node P.
 
-  Every date variable must be a whole-second UTC timestamp at a day's first
-  or last second, and every cache key must name the build day: the seam picks
-  its answer without reading either, so without these checks a request
-  carrying a malformed window, or a key that never refreshes, would be
-  answered as if it were well-formed. A request nothing is canned for raises
-  errorf naming it: an unanswered request must break the build, never degrade
-  silently, or a spec would pass against the degraded rendering.
+  The seam picks its answer without reading most of what a request carries,
+  so it checks that part itself and raises errorf on a mismatch, or a request
+  carrying it wrong would be answered as if it were right:
+  - every cache key names the build day, so a cached response refreshes;
+  - every date variable is a whole-second UTC timestamp at a day's first or
+    last second;
+  - a $from/$to pair -- the snapshot's and every pull-request page's
+    contributionsCollection -- is the 12-month window ending on the build day,
+    or, for a pull-request page, one contribution year no later than the build
+    day's: January 1 through December 31, and in the build day's year through
+    the build day. Exact bounds keep every such span inside the one year
+    GitHub accepts, so no separate span check is needed.
+  A history or worked-in request's $since and $until carry the shape check
+  alone, and the yearly blocks' dates are literals inside the query, which
+  the seam never reads (10-query-shape.spec.js asserts how build-query.html
+  writes them). A request nothing is canned for raises errorf naming
+  it: an unanswered request must break the build, never degrade silently, or
+  a spec would pass against the degraded rendering.
 
   Per-page controls, read from the rendering page's front matter. Each key
   names a request as "<operation>:<after>", where <after> is the request's
@@ -129,6 +148,7 @@
 {{- end -}}
 
 {{- $buildDay := partial "github-profile/build-day.html" "" -}}
+{{- $window := partial "github-profile/window.html" (dict "day" $buildDay "history" "year") -}}
 {{- if not (strings.Contains .cacheKey (printf ":%s:" $buildDay)) -}}
   {{- errorf "[github-profile fixture] A request carries the cache key %q, which does not name the build day %s, so its cached response would never refresh." .cacheKey $buildDay -}}
 {{- end -}}
@@ -151,6 +171,29 @@
 {{- $after := printf "%v" (or (index $vars "after") (index $vars "a0") "") -}}
 {{- $login := printf "%v" (index $vars "login" | default "") -}}
 {{- $request := printf "%s:%s" $op $after -}}
+
+{{/* How far the login's canned years move: from its latest canned
+     contribution year to the build day's year. */}}
+{{- $cannedYears := slice -}}
+{{- with index (index $responses "snapshot" | default (dict)) $login -}}
+  {{- with index . "data" -}}
+    {{- with index . "core" -}}
+      {{- with index . "contributionsCollection" -}}
+        {{- $cannedYears = index . "contributionYears" | default (slice) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $latestCanned := 0 -}}
+{{- range $cannedYears -}}
+  {{- if gt (int .) $latestCanned -}}
+    {{- $latestCanned = int . -}}
+  {{- end -}}
+{{- end -}}
+{{- $shift := 0 -}}
+{{- with $latestCanned -}}
+  {{- $shift = sub $window.year . -}}
+{{- end -}}
 
 {{/* The refusal this page asks for, and the reset it names. Only the refused
      request of a page whose refusal reset in the past may be repeated, and
@@ -175,6 +218,28 @@
     {{- if not (findRE `^\d{4}-\d{2}-\d{2}T(00:00:00|23:59:59)Z$` (printf "%v" .)) -}}
       {{- errorf "[github-profile fixture] %s carries the date variable %s = %q, which is not a day's first or last second in UTC; GitHub would reject it." $request $name (printf "%v" .) -}}
     {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* A contributionsCollection's $from/$to: the 12-month window, or, for a
+     pull-request page, one contribution year ending on its December 31, or
+     on the build day in the build day's year. */}}
+{{- if or (isset $vars "from") (isset $vars "to") -}}
+  {{- $from := printf "%v" (index $vars "from" | default "") -}}
+  {{- $to := printf "%v" (index $vars "to" | default "") -}}
+  {{- $bounded := and (eq $from $window.from) (eq $to $window.to) -}}
+  {{- if and (not $bounded) (eq $op "GitHubProfilePullRequests") -}}
+    {{- with findRESubmatch `^(\d{4})-01-01T00:00:00Z$` $from 1 -}}
+      {{- $year := int (index (index . 0) 1) -}}
+      {{- $end := printf "%d-12-31T23:59:59Z" $year -}}
+      {{- if eq $year $window.year -}}
+        {{- $end = $window.to -}}
+      {{- end -}}
+      {{- $bounded = and (le $year $window.year) (eq $to $end) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $bounded -}}
+    {{- errorf "[github-profile fixture] %s carries from %q and to %q, which are neither the 12-month window ending on the build day (%s to %s) nor, for a pull-request page, one contribution year running to its December 31, or to the build day in the build day's year." $request $from $to $window.from $window.to -}}
   {{- end -}}
 {{- end -}}
 
@@ -227,6 +292,13 @@
     ) -}}
   {{- else if isset $snapshots $login -}}
     {{- $value = index $snapshots $login -}}
+    {{- if and $shift $cannedYears -}}
+      {{- $replayed := slice -}}
+      {{- range $cannedYears -}}
+        {{- $replayed = $replayed | append (add (int .) $shift) -}}
+      {{- end -}}
+      {{- $value = merge $value (dict "data" (dict "core" (dict "contributionsCollection" (dict "contributionYears" $replayed)))) -}}
+    {{- end -}}
   {{- else -}}
     {{- $value = dict
       "data" (dict "core" nil "byRepo" nil)
@@ -244,8 +316,9 @@
   {{- $blocks := dict -}}
   {{- range findRESubmatch `\by(\d{4}):` $query -1 -}}
     {{- $alias := printf "y%s" (index . 1) -}}
-    {{- if isset $years $alias -}}
-      {{- $blocks = merge $blocks (dict $alias (index $years $alias)) -}}
+    {{- $canned := printf "y%d" (sub (int (index . 1)) $shift) -}}
+    {{- if isset $years $canned -}}
+      {{- $blocks = merge $blocks (dict $alias (index $years $canned)) -}}
     {{- else -}}
       {{- $missing = $missing | append (printf "%s of %s" $alias $login) -}}
     {{- end -}}
@@ -256,8 +329,9 @@
   {{- $chains := index (index $responses "pullRequests" | default (dict)) $login | default (dict) -}}
   {{- $scope := "window" -}}
   {{- with findRESubmatch `^(\d{4})-01-01T00:00:00Z$` (printf "%v" (index $vars "from")) 1 -}}
-    {{- if isset $chains (index (index . 0) 1) -}}
-      {{- $scope = index (index . 0) 1 -}}
+    {{- $canned := string (sub (int (index (index . 0) 1)) $shift) -}}
+    {{- if isset $chains $canned -}}
+      {{- $scope = $canned -}}
     {{- end -}}
   {{- end -}}
   {{- $chain := index $chains $scope -}}

@@ -67,6 +67,24 @@ export function cannedProfile() {
   return {raw, user};
 }
 
+// The build day a published page states: the last day of its first window
+// statement, which is the build day whatever period the card covers.
+export function statedBuildDay(html) {
+  const day = /data-window-to="?(\d{4}-\d{2}-\d{2})"?/.exec(html)?.[1];
+  if (day === undefined) throw new Error('the page states no window');
+  return day;
+}
+
+// The contribution years the fixture seam answers for a canned login on a
+// build day, ascending: the canned contributionYears, each moved by the same
+// number of years so that the latest is the build day's year.
+export function replayedYears(login, buildDay) {
+  const {raw} = cannedProfile();
+  const canned = raw.responses.snapshot[login].data.core.contributionsCollection.contributionYears;
+  const shift = Number(buildDay.slice(0, 4)) - Math.max(...canned);
+  return canned.map((year) => year + shift).sort((a, b) => a - b);
+}
+
 // The line a fixture page's shortcode call sits on, which is the line the
 // module's warnings name in their position.
 export function contentLine(dir, file) {

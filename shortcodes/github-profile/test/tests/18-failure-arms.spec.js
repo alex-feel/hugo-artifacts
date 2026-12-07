@@ -30,6 +30,8 @@ import {
   extractedText,
   logLines,
   page,
+  replayedYears,
+  statedBuildDay,
   textOf,
 } from './helpers.js';
 
@@ -228,13 +230,14 @@ test('[failure] a failed pull-request chain stops the later chains', () => {
   assert.equal(m.prs, 10, 'pull requests opened, summed over the years, stay');
   assert.equal(m.commits, undefined);
   assert.equal(m['prs-merged'], undefined);
-  // The failing key also matches the first page of the 2024 and 2025 chains,
+  // The failing key also matches the first page of every later year's chain,
   // so a second warning here would mean a later chain was still requested.
+  const [earliest] = replayedYears('fixture-dev', statedBuildDay(html));
   const warnings = warningsOf('pr-chain');
   assert.equal(warnings.length, 1, `exactly one warning:\n${warnings.join('\n')}`);
   assert.ok(
-    warnings[0].includes('Failed to fetch pull-request page 1 (year 2023)'),
-    `the warning names the first chain: ${warnings[0]}`,
+    warnings[0].includes(`Failed to fetch pull-request page 1 (year ${earliest})`),
+    `the warning names the earliest year's chain: ${warnings[0]}`,
   );
 });
 

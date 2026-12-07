@@ -28,6 +28,7 @@ import {
   elementsByClass,
   extractedText,
   page,
+  replayedYears,
   textOf,
 } from './helpers.js';
 
@@ -35,6 +36,12 @@ function buildWindow(dir) {
   const match = /data-build-window="?([A-Za-z0-9+/=]+)"?/.exec(page(dir, QUERY_PAGE));
   assert.ok(match, 'the query-shape page publishes the build window');
   return JSON.parse(Buffer.from(match[1], 'base64').toString('utf8'));
+}
+
+// January 1 of the earliest contribution year the seam answers on a build
+// day: the canned years move with the build day, so the latest is its year.
+function earliestDay(buildDay) {
+  return `${replayedYears('fixture-dev', buildDay)[0]}-01-01`;
 }
 
 const ROWS = [
@@ -114,7 +121,7 @@ for (const build of BUILDS) {
     assert.ok(streakWindow.classes.includes('github-profile__streaks-window'));
     assert.ok(line.inner.includes(streakWindow.outer), 'the statement sits on the streaks line');
     assert.equal(attrValue(streakWindow.openTag, 'data-window'), 'all');
-    assert.equal(attrValue(streakWindow.openTag, 'data-window-from'), '2023-01-01');
+    assert.equal(attrValue(streakWindow.openTag, 'data-window-from'), earliestDay(toDay));
     assert.equal(attrValue(streakWindow.openTag, 'data-window-to'), toDay);
     assert.equal(textOf(streakWindow.inner), 'all time');
     assert.equal(attrValue(cells.openTag, 'data-current-streak'), null, 'not on the grid');
@@ -131,7 +138,7 @@ for (const build of BUILDS) {
     assert.equal(statements.length, 6);
     for (const node of statements) {
       assert.equal(attrValue(node.openTag, 'data-window'), 'all');
-      assert.equal(attrValue(node.openTag, 'data-window-from'), '2023-01-01');
+      assert.equal(attrValue(node.openTag, 'data-window-from'), earliestDay(toDay));
       assert.equal(attrValue(node.openTag, 'data-window-to'), toDay);
       assert.equal(textOf(node.inner), 'all time');
     }

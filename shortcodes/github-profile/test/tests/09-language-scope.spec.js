@@ -210,7 +210,7 @@ for (const build of BUILDS) {
 }
 
 // The worked-in row over every contribution year. Its members are the window's
-// plus old-org/legacy (3 own commits, all in 2023), and every weight divides
+// plus old-org/legacy (3 own commits, all in the earliest year), and every weight divides
 // the person's own commits over all those years by the repository's
 // default-branch commits over the same years: toolkit 11/2600, docs-site
 // 3/150, pipeline 1/30, rebase-lab 1/50, parser 3/90, monolith 4/9000 and
