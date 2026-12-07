@@ -25,6 +25,7 @@ import {
   RU_PAGE,
   WIDE_PAGE,
   LANDED_PAGE,
+  LANDED_CONTRIBUTED_PAGE,
   attrValue,
   cannedProfile,
   element,
@@ -211,6 +212,27 @@ for (const build of BUILDS) {
     const card = element(html, 'github-profile').outer;
     assert.ok(card.includes('landed-org'), 'the card names landed-org');
     assert.ok(!card.includes('relic-org'), 'relic-org appears nowhere on the card');
+  });
+
+  test(`[${build.name}] a contributed list rendered alone rests on the same own-commit counts`, () => {
+    // landed-contributed renders the contributed list and nothing else. Its
+    // membership for a repository GitHub lists only for its commits rests on
+    // the person's own commits there in the period, so the card sends the work
+    // requests as the headline does and names landed-org/active alone; a card
+    // that skipped them would have no count to decide relic-org/relic by.
+    const html = page(build.dir, LANDED_CONTRIBUTED_PAGE);
+    const root = element(html, 'github-profile');
+    assert.equal(attrValue(root.openTag, 'data-sections'), 'contributed');
+    const contributed = element(html, 'github-profile__contributed');
+    assert.ok(contributed, 'the contributed list renders');
+    assert.equal(attrValue(contributed.openTag, 'data-total'), '1');
+    assert.deepEqual(
+      elementsByClass(contributed.inner, 'github-profile__repo').map((r) =>
+        attrValue(r.openTag, 'data-repo'),
+      ),
+      ['landed-org/active'],
+    );
+    assert.ok(!root.outer.includes('relic-org'), 'relic-org appears nowhere on the card');
   });
 
   test(`[${build.name}] a history that needs two requests is counted whole`, () => {

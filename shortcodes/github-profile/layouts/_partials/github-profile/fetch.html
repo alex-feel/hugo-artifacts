@@ -19,8 +19,9 @@
      contribution year. When one of them fails, the card falls back to the
      12-month numbers of the snapshot and says so.
   3. The work requests -- only when a rendered section or the Markdown output
-     shows a number they feed (.needsWork): the pull requests the person
-     opened in the period with their own commits (fetch-pull-requests.html),
+     shows a number or a list they feed (.needsWork): the pull requests the
+     person opened in the period with their own commits
+     (fetch-pull-requests.html),
      then their default-branch commits outside those pull requests
      (fetch-history.html). Under history "all" they cover every contribution
      year, and under the fallback the 12-month window. After the first work
@@ -42,7 +43,7 @@
   - .user (string)       GitHub login to fetch.
   - .history (string)    "year" or "all".
   - .needsWork (bool)    Whether a rendered section or the Markdown output
-                         shows a number the work requests feed.
+                         shows a number or a list the work requests feed.
   - .languageScope (string) "owned" or "worked-in". Optional; only
                          "worked-in" sends the worked-in language request.
   - .position (text.Position) Shortcode call position (used in warnings).

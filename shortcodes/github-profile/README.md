@@ -28,7 +28,7 @@ hugo mod get github.com/alex-feel/hugo-artifacts/shortcodes/github-profile
 - Hugo v0.160.0+ (any edition)
 - Go 1.22+
 - A `HUGO_GITHUB_TOKEN` environment variable (see Authentication -- the GitHub GraphQL API has no anonymous tier, so without a token the widget renders only the identity chip)
-- A site `timeout` of `'300s'` (Hugo's default is 60s): a card that shows commit numbers makes paged requests that take about a minute for an active profile (see [Interplay with Hugo's render timeout](#interplay-with-hugos-render-timeout))
+- A site `timeout` of `'300s'` (Hugo's default is 60s): a card that shows commit numbers or the contributed list makes paged requests that take about a minute for an active profile (see [Interplay with Hugo's render timeout](#interplay-with-hugos-render-timeout))
 
 ## Usage
 
@@ -175,7 +175,7 @@ The GraphQL primary limit is 5,000 points per hour for a personal access token a
 | --- | --- |
 | any | 1 GraphQL POST, the snapshot (1 point) |
 | `history="all"` | + the yearly totals and the yearly lists, each in POSTs of at most four contribution years (1 point each) |
-| a rendered `headline`, `org-rollup`, or `languages` under `language-scope="worked-in"`, or the Markdown output | + the work requests: one POST per 100 pull requests opened in the period (1 point, a few seconds each), a commit-page POST for the pull requests above 100 commits, and the default-branch history -- one POST per ten repositories per 100 of the person's commits in each (1 point per repository page) |
+| a rendered `headline`, `org-rollup`, `contributed`, or `languages` under `language-scope="worked-in"`, or the Markdown output | + the work requests: one POST per 100 pull requests opened in the period (1 point, a few seconds each), a commit-page POST for the pull requests above 100 commits, and the default-branch history -- one POST per ten repositories per 100 of the person's commits in each (1 point per repository page) |
 | `language-scope="worked-in"` | + 1 GraphQL POST per ten repositories the person worked in (1 point) |
 | `merged-prs="true"` | nothing extra: the pull-request pages carry the merged flag |
 | `avatar="fetch"` | +1 image GET to GitHub's avatar CDN per avatar rendered -- the identity avatar when `identity` is active, plus one per distinct organization in the rollup and membership lists (not the API budget; a distinct avatar is fetched once per build however many surfaces render it) |
@@ -198,7 +198,7 @@ The paged requests are bounded. A pull-request chain's length comes from its fir
 
 ### Interplay with Hugo's render timeout
 
-Hugo aborts any page whose render exceeds the site-level `timeout` setting (default `60s`), and that abort fails the build. Every second this module spends fetching counts toward the clock of the page being rendered, and a card that shows commit numbers makes paged requests that take about a minute on a cold cache for an active profile (about a minute and a half under `history="all"`), plus up to 120s per request that GitHub answers slowly. A consuming site that renders profile widgets **must** raise the timeout:
+Hugo aborts any page whose render exceeds the site-level `timeout` setting (default `60s`), and that abort fails the build. Every second this module spends fetching counts toward the clock of the page being rendered, and a card that shows commit numbers or the contributed list makes paged requests that take about a minute on a cold cache for an active profile (about a minute and a half under `history="all"`), plus up to 120s per request that GitHub answers slowly. A consuming site that renders profile widgets **must** raise the timeout:
 
 ```toml
 timeout = '300s'

@@ -194,10 +194,11 @@
 
 {{/* Fetch and derive. The paged work requests (the pull requests opened,
      their commits, the default-branch history) cost about a minute for an
-     active account, so they are sent only when a rendered section shows a
-     number they feed: the headline, the rollup, or the language row under
-     language-scope="worked-in". */}}
-{{- $needsWork := or (in $sections "headline") (in $sections "org-rollup") (and (in $sections "languages") (eq $languageScope "worked-in")) -}}
+     active account, so they are sent only when a rendered section shows
+     something they feed: the headline, the rollup, the contributed list
+     (whose membership rests on the person's own commits in the period), or
+     the language row under language-scope="worked-in". */}}
+{{- $needsWork := or (in $sections "headline") (in $sections "org-rollup") (in $sections "contributed") (and (in $sections "languages") (eq $languageScope "worked-in")) -}}
 {{- $raw := partial "github-profile/fetch.html" (dict
   "user" $user
   "history" $history

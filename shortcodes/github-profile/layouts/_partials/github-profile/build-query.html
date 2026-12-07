@@ -53,9 +53,10 @@
     request every card makes. Which further requests a card makes depends on
     what it renders: the pull-request pages, their commit pages and the
     history pages are sent only when a rendered section (the headline, the
-    rollup, or the language row under language-scope "worked-in") or the
-    Markdown output shows a number they feed, the yearly kinds only under
-    history "all", and the code repositories only for the worked-in row.
+    rollup, the contributed list, or the language row under language-scope
+    "worked-in") or the Markdown output shows something they feed, the
+    yearly kinds only under history "all", and the code repositories only
+    for the worked-in row.
   - The snapshot queries the user through TWO aliased user() fields (core
     and byRepo) in the same POST. The four *ContributionsByRepository lists
     are the only place where a REPOSITORY object hangs off a fully non-null

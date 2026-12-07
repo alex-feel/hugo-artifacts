@@ -100,6 +100,9 @@ export const WIDE_PAGE = 'wide/index.html';
 // A profile whose commit list names a repository it created nothing in during
 // the period.
 export const LANDED_PAGE = 'landed-only/index.html';
+// The same profile's contributed list rendered alone, with no headline or
+// rollup beside it.
+export const LANDED_CONTRIBUTED_PAGE = 'landed-contributed/index.html';
 
 // The page publishing the requests, the window and the as-of probe, in both
 // languages.
