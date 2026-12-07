@@ -8,29 +8,26 @@
 // missing from both sources is excluded. The distorted row is not in the
 // fallback chain at any point.
 //
-// The page under test carries a front-matter flag the fixture's canned-data
-// seam reads, making it return authorshipOk false with an empty map -- the
-// exact shape the module's fetch partial returns after its authorship
-// retries are exhausted. Everything downstream of that seam is the module's
-// real code, so the row this page publishes IS the fallback computation.
+// The page under test lives in the failure build. Its front matter names the
+// authorship request in github_profile_fixture_fail, so the fixture's seam
+// answers every attempt of that request with HTTP 502, and the module's real
+// fetch partial exhausts its retries, warns, and returns authorshipOk false
+// with an empty map. Everything from the transport up is the module's real
+// code, so the row this page publishes IS the fallback computation, and
+// 05-build-log.spec.js pins the warning the failure produced.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {
   AUTHORSHIP_DEGRADED_PAGE,
   BUILDS,
+  FAILURE_BUILD,
   WORKED_IN_PAGE,
   attrValue,
+  cannedProfile,
   languageRow,
 } from './helpers.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
-
-const fixture = JSON.parse(
-  readFileSync(join(here, '..', 'fixture', 'data', 'github-profile-fetch.json'), 'utf8'),
-);
+const fixture = cannedProfile();
 
 // Fallback corpus: 1,000,000 owned bytes at weight 1, plus toolkit at its
 // window ratio 214/2000 (Go 32,100 and Rust 10,700), docs-site at 40/100
@@ -69,38 +66,38 @@ const branchTotal = (name) =>
   fixture.user.codeContributedTo.nodes.find((n) => n.nameWithOwner === name)?.defaultBranchRef
     ?.target?.all?.totalCount;
 
+test('[failure] a failed authorship request degrades to window-count weighting', () => {
+  const {items} = row(FAILURE_BUILD.dir, AUTHORSHIP_DEGRADED_PAGE);
+  assert.deepEqual(
+    items.map((i) => [i.name, i.pct]),
+    DEGRADED,
+  );
+  for (const item of items) {
+    assert.equal(item.text, `${item.pct}%`);
+  }
+});
+
+test('[failure] the degraded row is still declared authorship-weighted', () => {
+  // Only the numerator's SOURCE degraded; the attribution model did not.
+  // A consumer must not read the fallback as a whole-repository sum.
+  const {list} = row(FAILURE_BUILD.dir, AUTHORSHIP_DEGRADED_PAGE);
+  assert.equal(attrValue(list.openTag, 'data-language-scope'), 'worked-in');
+  assert.equal(attrValue(list.openTag, 'data-language-attribution'), 'authorship-weighted');
+});
+
 for (const build of BUILDS) {
-  test(`[${build.name}] a failed authorship request degrades to window-count weighting`, () => {
-    const {items} = row(build.dir, AUTHORSHIP_DEGRADED_PAGE);
-    assert.deepEqual(
-      items.map((i) => [i.name, i.pct]),
-      DEGRADED,
-    );
-    for (const item of items) {
-      assert.equal(item.text, `${item.pct}%`);
-    }
-  });
-
-  test(`[${build.name}] the degraded row is still declared authorship-weighted`, () => {
-    // Only the numerator's SOURCE degraded; the attribution model did not.
-    // A consumer must not read the fallback as a whole-repository sum.
-    const {list} = row(build.dir, AUTHORSHIP_DEGRADED_PAGE);
-    assert.equal(attrValue(list.openTag, 'data-language-scope'), 'worked-in');
-    assert.equal(attrValue(list.openTag, 'data-language-attribution'), 'authorship-weighted');
-  });
-
   test(`[${build.name}] the fallback numerator is not the authorship numerator`, () => {
     // Anti-vacuity for the whole page: toolkit's window count differs from
     // its authorship count, so the degraded row cannot equal the primary
-    // worked-in row unless the fallback silently stopped running -- the seam
-    // ignoring the failure flag would otherwise leave every assertion here
-    // passing against the wrong computation.
+    // worked-in row unless the fallback silently stopped running -- a seam
+    // that answered the failing request after all would otherwise leave every
+    // assertion here passing against the wrong computation.
     assert.notEqual(
       windowCount('fixture-labs/toolkit'),
       fixture.authorship['fixture-labs/toolkit'],
     );
     const primary = row(build.dir, WORKED_IN_PAGE).items;
-    const degraded = row(build.dir, AUTHORSHIP_DEGRADED_PAGE).items;
+    const degraded = row(FAILURE_BUILD.dir, AUTHORSHIP_DEGRADED_PAGE).items;
     assert.notDeepEqual(
       degraded.map((i) => [i.name, i.pct]),
       primary.map((i) => [i.name, i.pct]),
@@ -114,28 +111,28 @@ for (const build of BUILDS) {
     );
     assert.ok(!primary.some((i) => i.name === 'Zig'));
   });
-
-  test(`[${build.name}] a window count above the branch total clamps at 1`, () => {
-    // The two counts are measured by different mechanisms over different
-    // windows, so a default-branch change, rewritten history, or
-    // squash-merge reattribution can leave pipeline's window count above
-    // its branch's current total without either number being wrong.
-    // Unclamped, 50/30 would attribute 25,000 Python bytes to a 15,000-byte
-    // repository; the published Python share is the clamped one, already
-    // pinned exactly by the whole-row assertion above.
-    assert.ok(
-      windowCount('another-org/pipeline') > branchTotal('another-org/pipeline'),
-      'the fixture must carry a window count above the branch total',
-    );
-  });
-
-  test(`[${build.name}] exclusion still holds when the numerator source degrades`, () => {
-    // No denominator means no ratio under EITHER numerator source: snippets
-    // and its unique Nix stay out of the fallback row too.
-    const {items} = row(build.dir, AUTHORSHIP_DEGRADED_PAGE);
-    assert.ok(
-      !items.some((i) => i.name === 'Nix'),
-      'Nix reached the degraded row, so a repository with no usable ratio was summed unweighted',
-    );
-  });
 }
+
+test('[failure] a window count above the branch total clamps at 1', () => {
+  // The two counts are measured by different mechanisms over different
+  // windows, so a default-branch change, rewritten history, or
+  // squash-merge reattribution can leave pipeline's window count above
+  // its branch's current total without either number being wrong.
+  // Unclamped, 50/30 would attribute 25,000 Python bytes to a 15,000-byte
+  // repository; the published Python share is the clamped one, already
+  // pinned exactly by the whole-row assertion above.
+  assert.ok(
+    windowCount('another-org/pipeline') > branchTotal('another-org/pipeline'),
+    'the fixture must carry a window count above the branch total',
+  );
+});
+
+test('[failure] exclusion still holds when the numerator source degrades', () => {
+  // No denominator means no ratio under EITHER numerator source: snippets
+  // and its unique Nix stay out of the fallback row too.
+  const {items} = row(FAILURE_BUILD.dir, AUTHORSHIP_DEGRADED_PAGE);
+  assert.ok(
+    !items.some((i) => i.name === 'Nix'),
+    'Nix reached the degraded row, so a repository with no usable ratio was summed unweighted',
+  );
+});

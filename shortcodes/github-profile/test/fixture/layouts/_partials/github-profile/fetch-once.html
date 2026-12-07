@@ -1,0 +1,206 @@
+{{/*
+  FIXTURE SEAM -- shadows github-profile/fetch-once.html from the imported
+  module.
+
+  Hugo resolves a site's own layouts/ ahead of any module's, so this file wins
+  the lookup for the partial path "github-profile/fetch-once.html" and the
+  module's single network attempt never runs. That partial is the module's
+  only call to resources.GetRemote for the GitHub API, so everything above it
+  runs for real: the module's fetch.html with its token check, retry loops,
+  circuit breaker, envelope classification, byRepo graft and every warning,
+  then build-query.html, the derive partials, render.html and every section.
+  The avatar copies of avatar="fetch" never pass through here (avatar.html
+  calls resources.GetRemote itself), which is what lets the origin build
+  fetch a real image from the suite's loopback origin.
+
+  Each call is one request. The seam decodes the request body, reads the
+  GraphQL operation name, and answers from data/github-profile-fetch.json
+  (read with hugo.Data, never the deprecated .Site.Data), shaped as GitHub's
+  own response envelope:
+
+  - GitHubProfileSnapshot: responses.snapshot.<login>. The login origin-dev
+    is answered here instead, because its avatar URL depends on the build:
+    it names site.Params.github_profile_fixture_origin when origin.toml sets
+    it, and is empty otherwise, so the offline builds render that identity
+    with no image and nothing fetched. Any other login gets the envelope
+    GitHub returns for an unknown login (null core and byRepo, one NOT_FOUND
+    error), which the module classifies as not-found.
+  - GitHubProfileYears: data.user.y<YEAR> = responses.years.<login>.y<YEAR>
+    for exactly the years the query names, so a request asking for a year
+    nothing is canned for breaks the build instead of being answered short.
+  - GitHubProfileAuthorship: data.r<i> = responses.authorship["<owner>/<name>"]
+    for every aliased block the query text carries; a null answer stands for
+    a block GitHub could not resolve.
+  - The REST Search GET (no request body): responses.mergedPrs.<login>, the
+    login read from the URL.
+
+  A request nothing is canned for raises errorf naming it: an unanswered
+  request must break the build, never degrade silently, or a spec would pass
+  against the degraded rendering.
+
+  Failure injection. A page selects one failing GraphQL request through front
+  matter: github_profile_fixture_fail = "<operation>:<after>", where <after>
+  is the request's $after variable and empty for a first page. Every attempt
+  of that request answers HTTP 502, classified by the module's own
+  classify-error.html so the error class and message are the ones a real 502
+  produces: a status, so the module's host-down breaker stays closed, and
+  the class "server", which is not an early-break class, so the real retry
+  loop makes all of its attempts and then warns exactly as it would against
+  GitHub. The seam reads the front matter through the global page, which is
+  the page whose shortcode is rendering as long as no fixture template
+  renders another page's content.
+
+  The token is never sent anywhere. The module checks HUGO_GITHUB_TOKEN
+  before any request, so the runners export a placeholder for every build.
+
+  Context and return: identical to the module partial (.url, .method, .body,
+  .cacheKey, .token, .timeout -> ok, value, statusCode, headers, errorClass,
+  errorMessage, waitHintSeconds).
+*/}}
+
+{{- $fixture := index hugo.Data "github-profile-fetch" -}}
+{{- $responses := dict -}}
+{{- with $fixture -}}
+  {{- $responses = index . "responses" | default (dict) -}}
+{{- else -}}
+  {{/* Every assertion about the rendered widget would pass vacuously against
+       the identity chip if the seam degraded here, so it fails the build. */}}
+  {{- errorf "[github-profile fixture] data/github-profile-fetch.json did not load, so the offline seam has no canned response to serve." -}}
+{{- end -}}
+
+{{- $request := "" -}}
+{{- $op := "" -}}
+{{- $after := "" -}}
+{{- $value := dict -}}
+{{- $answered := false -}}
+
+{{- if .body -}}
+  {{- $body := transform.Unmarshal (dict "format" "json") .body -}}
+  {{- $query := printf "%v" (index $body "query") -}}
+  {{- $vars := index $body "variables" | default (dict) -}}
+  {{- with findRESubmatch `^query (\w+)` $query 1 -}}
+    {{- $op = index (index . 0) 1 -}}
+  {{- else -}}
+    {{- errorf "[github-profile fixture] A GraphQL request carries no operation name, so the offline seam cannot tell which canned response answers it: %s" $query -}}
+  {{- end -}}
+  {{- with index $vars "after" -}}
+    {{- $after = printf "%v" . -}}
+  {{- end -}}
+  {{- $login := printf "%v" (index $vars "login" | default "") -}}
+  {{- $request = printf "%s:%s" $op $after -}}
+
+  {{- if eq $op "GitHubProfileSnapshot" -}}
+    {{- $snapshots := index $responses "snapshot" | default (dict) -}}
+    {{- if eq $login "origin-dev" -}}
+      {{- $avatarUrl := "" -}}
+      {{- with site.Params.github_profile_fixture_origin -}}
+        {{- $avatarUrl = printf "%s/avatar.png?s=200&v=4" . -}}
+      {{- end -}}
+      {{- $value = dict "data" (dict
+        "core" (dict
+          "login" "origin-dev"
+          "name" "Origin Dev"
+          "url" "https://github.com/origin-dev"
+          "avatarUrl" $avatarUrl
+        )
+        "byRepo" (dict "contributionsCollection" (dict
+          "commitContributionsByRepository" (slice)
+          "issueContributionsByRepository" (slice)
+          "pullRequestContributionsByRepository" (slice)
+          "pullRequestReviewContributionsByRepository" (slice)
+        ))
+      ) -}}
+    {{- else if isset $snapshots $login -}}
+      {{- $value = index $snapshots $login -}}
+    {{- else -}}
+      {{- $value = dict
+        "data" (dict "core" nil "byRepo" nil)
+        "errors" (slice (dict
+          "type" "NOT_FOUND"
+          "path" (slice "core")
+          "message" (printf "Could not resolve to a User with the login of '%s'." $login)
+        ))
+      -}}
+    {{- end -}}
+    {{- $answered = true -}}
+
+  {{- else if eq $op "GitHubProfileYears" -}}
+    {{- $years := index (index $responses "years" | default (dict)) $login | default (dict) -}}
+    {{- $blocks := dict -}}
+    {{- $complete := true -}}
+    {{- range findRESubmatch `y(\d{4}):` $query -1 -}}
+      {{- $alias := printf "y%s" (index . 1) -}}
+      {{- if isset $years $alias -}}
+        {{- $blocks = merge $blocks (dict $alias (index $years $alias)) -}}
+      {{- else -}}
+        {{- $complete = false -}}
+        {{- errorf "[github-profile fixture] %s asks for %s of user %q, and nothing is canned for it." $request $alias $login -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $value = dict "data" (dict "user" $blocks) -}}
+    {{- $answered = $complete -}}
+
+  {{- else if eq $op "GitHubProfileAuthorship" -}}
+    {{- $authorship := index $responses "authorship" | default (dict) -}}
+    {{- $data := dict -}}
+    {{- $complete := true -}}
+    {{- range findRESubmatch `r(\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)` $query -1 -}}
+      {{- $repo := printf "%s/%s" (index . 2) (index . 3) -}}
+      {{- if isset $authorship $repo -}}
+        {{- $data = merge $data (dict (printf "r%s" (index . 1)) (index $authorship $repo)) -}}
+      {{- else -}}
+        {{- $complete = false -}}
+        {{- errorf "[github-profile fixture] %s asks about %s, and nothing is canned for it." $request $repo -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $value = dict "data" $data -}}
+    {{- $answered = $complete -}}
+  {{- end -}}
+
+{{- else -}}
+  {{- $request = .url -}}
+  {{- with findRESubmatch `^https://api\.github\.com/search/issues\?q=author%3A([A-Za-z0-9-]+)\+is%3Apr\+is%3Amerged&per_page=1$` .url 1 -}}
+    {{- $login := index (index . 0) 1 -}}
+    {{- $merged := index $responses "mergedPrs" | default (dict) -}}
+    {{- if isset $merged $login -}}
+      {{- $value = index $merged $login -}}
+      {{- $answered = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $result := dict -}}
+{{- if and $op (eq (printf "%v" (page.Params.github_profile_fixture_fail | default "")) $request) -}}
+  {{- $cls := partial "github-profile/classify-error.html" (dict "statusCode" 502 "headers" (dict) "body" "") -}}
+  {{- $result = dict
+    "ok" false
+    "value" nil
+    "statusCode" 502
+    "headers" (dict)
+    "errorClass" $cls.errorClass
+    "errorMessage" $cls.errorMessage
+    "waitHintSeconds" $cls.waitHintSeconds
+  -}}
+{{- else if $answered -}}
+  {{- $result = dict
+    "ok" true
+    "value" $value
+    "statusCode" 200
+    "headers" (dict)
+    "errorClass" ""
+    "errorMessage" ""
+    "waitHintSeconds" 0
+  -}}
+{{- else -}}
+  {{- errorf "[github-profile fixture] Nothing is canned for the request %q, so the offline seam cannot answer it." $request -}}
+  {{- $result = dict
+    "ok" false
+    "value" nil
+    "statusCode" 0
+    "headers" (dict)
+    "errorClass" "network"
+    "errorMessage" "no canned response"
+    "waitHintSeconds" 0
+  -}}
+{{- end -}}
+{{- return $result -}}

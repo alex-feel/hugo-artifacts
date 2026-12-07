@@ -3,7 +3,9 @@
 //
 // The runner publishes the SAME fixture twice -- FIXTURE_PUBLIC (a plain
 // build) and FIXTURE_PUBLIC_MINIFIED (the same fixture built with --minify) --
-// because the defect this suite pins is invisible in the plain build. Hugo's
+// because the defect this suite pins is invisible in the plain build. Two
+// more builds have specs of their own: the origin build (14-avatar-fetch) and
+// the failure build, whose pages make requests fail (FAILURE_BUILD below). Hugo's
 // minifier collapses each run of whitespace to a single character and then
 // deletes any whitespace that immediately follows it, even across a tag
 // boundary, so a newline-plus-indent sitting just inside a wrapper's closing
@@ -17,7 +19,8 @@
 // defect is a whitespace RELOCATION: a parsed DOM normalizes exactly the thing
 // that broke, so a DOM assertion would pass against the broken output.
 import {readFileSync} from 'node:fs';
-import {resolve, join} from 'node:path';
+import {dirname, resolve, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 export const normalDir = resolve(process.env.FIXTURE_PUBLIC ?? 'fixture/public/normal');
 export const minifiedDir = resolve(
@@ -30,6 +33,38 @@ export const BUILDS = [
   {name: 'normal', dir: normalDir, logKey: 'HUGO_BUILD_LOG'},
   {name: 'minified', dir: minifiedDir, logKey: 'HUGO_BUILD_LOG_MINIFIED'},
 ];
+
+// The build whose content directory is content-failure/: every page there makes
+// one request fail, so its log carries warnings by design. It is not in BUILDS,
+// because no spec that loops over BUILDS has a subject on those pages.
+export const FAILURE_BUILD = {
+  name: 'failure',
+  dir: resolve(process.env.FIXTURE_PUBLIC_FAILURE ?? 'fixture/public/failure'),
+  logKey: 'HUGO_BUILD_LOG_FAILURE',
+};
+
+// The canned GitHub responses the fixture seam serves, read back the way the
+// module's fetch.html returns them for fixture-dev: the snapshot's byRepo lists
+// grafted into the core user's contributionsCollection, and the authorship
+// answers as a map of resolved counts, where a null answer is absent exactly as
+// the module's decode leaves it. Specs compute expected values from these.
+export function cannedProfile() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const raw = JSON.parse(
+    readFileSync(join(here, '..', 'fixture', 'data', 'github-profile-fetch.json'), 'utf8'),
+  );
+  const {core, byRepo} = raw.responses.snapshot['fixture-dev'].data;
+  const user = {
+    ...core,
+    contributionsCollection: {...core.contributionsCollection, ...byRepo.contributionsCollection},
+  };
+  const authorship = {};
+  for (const [repo, answer] of Object.entries(raw.responses.authorship)) {
+    const count = answer?.defaultBranchRef?.target?.mine?.totalCount;
+    if (count !== undefined) authorship[repo] = count;
+  }
+  return {raw, user, authorship};
+}
 
 export function read(rel, dir = normalDir) {
   return readFileSync(join(dir, rel), 'utf8');
@@ -44,10 +79,13 @@ export function page(dir, rel = 'index.html') {
 // The fixture's second page: the same widget under language-scope="worked-in".
 export const WORKED_IN_PAGE = 'languages-worked-in/index.html';
 
-// The fixture's fourth page: the worked-in widget after a FAILED authorship
-// request (a front-matter flag the canned-data seam reads), publishing the
-// row derive-languages.html computes from its fallback numerators.
+// A failure-build page: the worked-in widget after the authorship request
+// FAILED (a front-matter key the canned-data seam reads), publishing the row
+// derive-languages.html computes from its fallback numerators.
 export const AUTHORSHIP_DEGRADED_PAGE = 'languages-worked-in-degraded/index.html';
+
+// A failure-build page: a login GitHub does not know, degraded to the chip.
+export const UNKNOWN_USER_PAGE = 'unknown-user/index.html';
 
 const VOID_ELEMENTS = new Set([
   'area',
@@ -354,7 +392,7 @@ export function calendarSummary(dir) {
 // Throwing on an unknown build name is deliberate. Returning '' instead would
 // make every log assertion pass against an empty string while proving nothing.
 export function buildLog(which) {
-  const build = BUILDS.find((b) => b.name === which);
+  const build = [...BUILDS, FAILURE_BUILD].find((b) => b.name === which);
   if (!build) throw new Error(`buildLog: unknown build ${JSON.stringify(which)}`);
   const p = process.env[build.logKey];
   if (!p) throw new Error(`buildLog: ${build.logKey} is unset; run the suite through run-tests.sh`);

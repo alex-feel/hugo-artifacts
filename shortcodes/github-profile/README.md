@@ -342,9 +342,9 @@ The variant calls the same cached fetch and derive partials with the same argume
 
 ## Validation
 
-The module cannot build standalone -- Hugo builds require a consuming site -- so [`test/`](test/) ships a fixture site plus Node build-output assertions. The fixture is fully offline: it shadows `github-profile/fetch.html` with a canned payload, so the derive partials, `render.html` and every section partial run for real with no network access and no `HUGO_GITHUB_TOKEN`.
+The module cannot build standalone -- Hugo builds require a consuming site -- so [`test/`](test/) ships a fixture site plus Node build-output assertions. The fixture answers every GitHub request offline: it shadows `github-profile/fetch-once.html`, the module's single network attempt, with canned responses, so `fetch.html` with its retries and warnings, the derive partials, `render.html` and every section partial run for real with no network access and only a placeholder `HUGO_GITHUB_TOKEN`.
 
-It is the only suite in this repository that builds with `--minify`, and that is the point of it. The strip's separators carry their punctuation and spacing as real text inside dedicated elements so an HTML-to-text extractor reads the metrics as sentences rather than as one glued run -- and a whitespace defect in that text layer is **invisible in an unminified build**, because Hugo's minifier is what relocates and deletes the spacing. The suite therefore builds the same fixture twice, plainly and with `--minify`, and asserts the published bytes of both. Run it with Node.js 22+:
+It is the only suite in this repository that builds with `--minify`, and that is the point of it. The strip's separators carry their punctuation and spacing as real text inside dedicated elements so an HTML-to-text extractor reads the metrics as sentences rather than as one glued run -- and a whitespace defect in that text layer is **invisible in an unminified build**, because Hugo's minifier is what relocates and deletes the spacing. The suite therefore builds the same fixture plainly and with `--minify` and asserts the published bytes of both, beside an origin-backed build for the fetched avatar and a failure build whose pages make requests fail. Run it with Node.js 22+:
 
 ```bash
 bash shortcodes/github-profile/test/run-tests.sh   # or run-tests.cmd on Windows
@@ -394,5 +394,5 @@ shortcodes/github-profile/
         to-int.html                 # Guarded integer cast for remote-derived values
         compact-number.html         # Number formatting (1500 -> "1.5k")
         icon.html                   # Centralized SVG icon rendering
-  test/                             # Validation suite: two builds of one offline fixture. See test/README.md.
+  test/                             # Validation suite: four builds of one offline fixture. See test/README.md.
 ```

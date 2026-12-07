@@ -36,6 +36,11 @@
   escaping, including the newlines inside the query text).
 
   Design notes:
+  - Every query carries an operation name -- GitHubProfileSnapshot,
+    GitHubProfileYears, GitHubProfileAuthorship -- so each request names
+    its kind wherever it is read: in GitHub's own request logs, and in any
+    transport that answers requests by kind, as this module's test fixture
+    does.
   - The snapshot is ONE static query regardless of which sections render:
     the whole query empirically costs 3 rate-limit points, a static shape
     keeps the response cacheable per user, and section toggles then only
@@ -110,7 +115,7 @@
 {{- $variables := dict "login" $login -}}
 
 {{- if eq $kind "snapshot" -}}
-{{- $query = `query($login: String!) {
+{{- $query = `query GitHubProfileSnapshot($login: String!) {
   core: user(login: $login) {
     login
     id
@@ -231,7 +236,7 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- $query = printf "query($uid: ID!) { %s }" (delimit $blocks " ") -}}
+{{- $query = printf "query GitHubProfileAuthorship($uid: ID!) { %s }" (delimit $blocks " ") -}}
 {{- $variables = dict "uid" $uid -}}
 {{- else -}}
 {{/* kind "years": one aliased per-calendar-year block per contributionYears
@@ -250,7 +255,7 @@
     {{- $blocks = $blocks | append (printf `y%d: contributionsCollection(from: "%d-01-01T00:00:00Z", to: "%d-12-31T23:59:59Z") { totalCommitContributions totalIssueContributions totalPullRequestContributions totalPullRequestReviewContributions totalRepositoryContributions restrictedContributionsCount }` $y $y $y) -}}
   {{- end -}}
 {{- end -}}
-{{- $query = printf "query($login: String!) { user(login: $login) { %s } }" (delimit $blocks " ") -}}
+{{- $query = printf "query GitHubProfileYears($login: String!) { user(login: $login) { %s } }" (delimit $blocks " ") -}}
 {{- end -}}
 
 {{- return (jsonify (dict "query" $query "variables" $variables)) -}}

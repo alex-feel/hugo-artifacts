@@ -2,12 +2,12 @@
 // The GraphQL request the module builds, asserted from a build that actually
 // produced it.
 //
-// This suite is offline: the fixture shadows fetch.html, and fetch.html is
-// build-query.html's only caller, so until this spec existed the query text
-// was the one part of the module that no build in this repository ever
-// rendered. Every other assertion here reads canned data that a person
-// maintains by hand, which means a query that stopped asking for the right
-// thing would leave the entire suite green.
+// This suite is offline: the fixture's seam answers each request by its
+// operation name and never checks the fields it selects, and every other
+// assertion here reads canned data that a person maintains by hand -- so a
+// query that stopped asking for the right thing would leave the entire suite
+// green. The query-shape page publishes the bodies build-query.html returns,
+// and this spec reads them.
 //
 // What that costs became concrete with the language scopes. The language
 // counts must come from a connection narrowed to COMMIT and PULL_REQUEST,
@@ -18,17 +18,11 @@
 // If the two ever disagree, the fixture is the one lying.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {BUILDS, page} from './helpers.js';
+import {BUILDS, cannedProfile, page} from './helpers.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
 const QUERY_PAGE = 'query-shape/index.html';
 
-const fixture = JSON.parse(
-  readFileSync(join(here, '..', 'fixture', 'data', 'github-profile-fetch.json'), 'utf8'),
-);
+const fixture = cannedProfile();
 
 // The published attribute, decoded. Base64 because the value is JSON: nothing
 // between the partial's return and this string can have escaped, minified or
@@ -83,7 +77,7 @@ for (const build of BUILDS) {
     const body = JSON.parse(published(build.dir, 'data-snapshot-query'));
     assert.equal(typeof body.query, 'string');
     assert.deepEqual(body.variables, {login: 'fixture-dev'});
-    assert.match(body.query, /^query\(\$login: String!\)/);
+    assert.match(body.query, /^query GitHubProfileSnapshot\(\$login: String!\)/);
     assert.ok(
       !body.query.includes('fixture-dev'),
       'the login must reach the API as a variable, never spliced into the query text',
@@ -146,7 +140,7 @@ for (const build of BUILDS) {
   test(`[${build.name}] the authorship request names repositories safely and the person by node id`, () => {
     const body = JSON.parse(published(build.dir, 'data-authorship-query'));
     assert.deepEqual(body.variables, {uid: 'MDQ6VXNlcjQyNDI='});
-    assert.match(body.query, /^query\(\$uid: ID!\)/);
+    assert.match(body.query, /^query GitHubProfileAuthorship\(\$uid: ID!\)/);
 
     // One aliased block per repository, numbered by the caller's slice.
     assert.ok(
@@ -178,6 +172,15 @@ for (const build of BUILDS) {
     // the derive partials read a missing block as empty and render a smaller row
     // rather than failing.
     const {query} = JSON.parse(published(build.dir, 'data-snapshot-query'));
+    // The canned envelope carries the same two aliased user blocks the query
+    // asks for, because the module grafts byRepo into core itself and a
+    // canned response that arrived pre-grafted would bypass that code.
+    assert.deepEqual(Object.keys(fixture.raw.responses.snapshot['fixture-dev'].data).sort(), [
+      'byRepo',
+      'core',
+    ]);
+    assert.ok(query.includes('core: user(login: $login)'), 'the query must alias core');
+    assert.ok(query.includes('byRepo: user(login: $login)'), 'and byRepo');
     for (const field of ['repositories', 'repositoriesContributedTo', 'codeContributedTo']) {
       assert.ok(query.includes(field), `the query must still request ${field}`);
       assert.ok(fixture.user[field], `the canned response must still carry ${field}`);
@@ -239,7 +242,10 @@ for (const build of BUILDS) {
       fixture.user.codeContributedTo.nodes.every((n) => Object.hasOwn(n, 'defaultBranchRef')),
       'every canned code node must carry the defaultBranchRef key (null included: an empty repository has no branch)',
     );
-    assert.ok(fixture.authorship, 'and the canned response must carry the authorship map');
+    assert.ok(
+      Object.keys(fixture.authorship).length > 0,
+      'and the canned authorship answers must resolve at least one repository',
+    );
   });
 
   test(`[${build.name}] the years request emits one bounded block per year`, () => {
@@ -248,6 +254,7 @@ for (const build of BUILDS) {
     // splits them at all.
     const body = JSON.parse(published(build.dir, 'data-years-query'));
     assert.deepEqual(body.variables, {login: 'fixture-dev'});
+    assert.match(body.query, /^query GitHubProfileYears\(\$login: String!\)/);
     for (const year of [2019, 2020, 2021]) {
       assert.ok(
         body.query.includes(

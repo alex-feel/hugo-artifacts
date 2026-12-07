@@ -1,15 +1,20 @@
 # Fixture site for the github-profile shortcode module.
 #
 # The module fetches live GitHub GraphQL data and needs HUGO_GITHUB_TOKEN. This
-# site is fully offline instead: layouts/_partials/github-profile/fetch.html
-# shadows the module partial of the same path and serves the canned snapshot in
-# data/github-profile-fetch.json. Every other partial in the chain -- derive,
-# render, and all the section templates -- runs for real, which is the whole
-# point: the suite asserts the markup those templates emit.
+# site is offline instead: layouts/_partials/github-profile/fetch-once.html
+# shadows the module's single network attempt and answers each request from
+# the canned responses in data/github-profile-fetch.json. Everything above that
+# transport -- the fetch partial with its retries and warnings, the query
+# builder, derive, render, and all the section templates -- runs for real,
+# which is the whole point: the suite asserts the markup and the log those
+# templates produce. The runners export a placeholder HUGO_GITHUB_TOKEN, which
+# the module checks before any request and the seam never sends.
 #
-# The suite builds this one site TWICE, plain and with --minify, because the
+# The suite builds this site FOUR times: plain and with --minify, because the
 # defect it pins (a whitespace text node eating the note separator's leading
-# space) is invisible without the minifier.
+# space) is invisible without the minifier; with origin.toml layered on, for
+# the one build that fetches an avatar; and with failure.toml layered on, for
+# the pages whose requests fail.
 baseURL = 'https://fixture.example/'
 title = 'GitHub Profile Fixture'
 defaultContentLanguage = 'en'

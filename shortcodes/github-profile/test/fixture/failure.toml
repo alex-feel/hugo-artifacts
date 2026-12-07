@@ -1,0 +1,10 @@
+# Applied on top of hugo.toml with `hugo --config hugo.toml,failure.toml`, for
+# the build whose pages each make one request fail. The seam answers a request a
+# page names in github_profile_fixture_fail with HTTP 502, and a login nothing
+# is canned for with GitHub's not-found envelope, so the module's real fetch
+# partial retries, gives up and warns exactly as it would against GitHub.
+#
+# Those pages live in their own content directory because their warnings are
+# the point: the three other builds must stay silent, and a spec asserts this
+# build's log carries exactly the warnings its pages cause and nothing else.
+contentDir = 'content-failure'

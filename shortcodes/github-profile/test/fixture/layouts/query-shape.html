@@ -2,18 +2,19 @@
   Publishes the REAL github-profile/build-query.html output so a spec can
   assert the request the module would send.
 
-  Why this page exists. The fixture shadows fetch.html to make the suite
-  offline, and fetch.html is build-query.html's only caller -- so the query
-  text is the one part of this module that no build in this repository ever
-  produced. Nothing checked it, and this change put a load-bearing invariant
-  inside it: the language counts must come from a connection narrowed to
-  COMMIT and PULL_REQUEST, or an issue filed on a 22 MB project is charted as
-  22 MB of that project's language. A regression there would leave every
-  other assertion in this suite green, because they all read canned data that
-  a person maintains by hand.
+  Why this page exists. The fixture's offline seam answers the module's
+  requests by operation name and never checks the fields a query selects, so
+  a query that stopped asking for the right thing would still be answered
+  with the right canned data, and every other assertion in this suite would
+  stay green.
+  The query carries a load-bearing invariant: the language counts must come
+  from a connection narrowed to COMMIT and PULL_REQUEST, or an issue filed on
+  a 22 MB project is charted as 22 MB of that project's language. Publishing
+  the bodies lets a spec assert the request itself.
 
-  Both kinds are rendered, so the years branch is executed too -- the same
-  argument applies to it, less sharply.
+  Every request kind is rendered, the years and authorship kinds included,
+  with inputs chosen to reach branches no fixture profile does (an invalid
+  repository name, three contribution years).
 
   The output is base64-encoded rather than printed. It is JSON containing
   quotes and newlines, and encoding it means no HTML escaping, no minifier

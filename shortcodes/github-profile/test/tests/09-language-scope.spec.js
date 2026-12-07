@@ -47,19 +47,20 @@
 // fallback numerator lives.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {BUILDS, WORKED_IN_PAGE, attrValue, decodeEntities, languageRow, textOf} from './helpers.js';
-
-const here = dirname(fileURLToPath(import.meta.url));
+import {
+  BUILDS,
+  WORKED_IN_PAGE,
+  attrValue,
+  cannedProfile,
+  decodeEntities,
+  languageRow,
+  textOf,
+} from './helpers.js';
 
 // Read out of the fixture data rather than restated here, so a later re-cut
 // that removes a case cannot leave these assertions passing over data that no
 // longer contains it.
-const fixture = JSON.parse(
-  readFileSync(join(here, '..', 'fixture', 'data', 'github-profile-fetch.json'), 'utf8'),
-);
+const fixture = cannedProfile();
 
 // The two rows the fixture publishes, each as [language, rendered share] in
 // the order the row lists them.
@@ -77,7 +78,7 @@ const OWNED = [
 // Weighted corpus: 1,000,000 owned bytes at weight 1, plus toolkit at 0.6
 // (Go 180,000 and Rust 60,000 of its 300,000 and 100,000), gadget at 0.5
 // (TypeScript 30,000 of 60,000), docs-site at its FALLBACK ratio 40/100
-// (HTML 12,000 and CSS 2,000 -- it is absent from the authorship map), and
+// (HTML 12,000 and CSS 2,000 -- its authorship answer is null), and
 // pipeline at 30/30 (all 15,000 Python bytes). Monolith multiplies by zero
 // and snippets is excluded, so the total is 1,299,000 bytes.
 const WORKED_IN = [
@@ -253,16 +254,18 @@ for (const build of BUILDS) {
   });
 
   test(`[${build.name}] a repository the authorship response nulled falls back per repository`, () => {
-    // docs-site is deliberately absent from the authorship map while the
-    // request as a whole succeeded, so its numerator comes from the
-    // snapshot's contribution-window commit count (40 of 100). Its HTML and
-    // CSS bytes therefore reach the row at 0.4 -- already pinned by the
-    // whole-row assertion above -- and this test keeps the CASE in the
-    // fixture: were docs-site quietly added to the map, or dropped from the
-    // window list, the fallback path would run in no build at all.
-    assert.ok(
-      !Object.hasOwn(fixture.authorship, 'fixture-labs/docs-site'),
-      'docs-site must be absent from the authorship map',
+    // docs-site answers null to the authorship request -- the shape GitHub
+    // returns for a block it cannot resolve -- while the request as a whole
+    // succeeded, so its numerator comes from the snapshot's
+    // contribution-window commit count (40 of 100). Its HTML and CSS bytes
+    // therefore reach the row at 0.4 -- already pinned by the whole-row
+    // assertion above -- and this test keeps the CASE in the fixture: were
+    // docs-site quietly given a count, or dropped from the window list, the
+    // fallback path would run in no build at all.
+    assert.equal(
+      fixture.raw.responses.authorship['fixture-labs/docs-site'],
+      null,
+      'docs-site must answer null to the authorship request',
     );
     const windowEntry = fixture.user.contributionsCollection.commitContributionsByRepository.find(
       (c) => c.repository.nameWithOwner === 'fixture-labs/docs-site',
