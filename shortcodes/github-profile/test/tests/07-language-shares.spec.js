@@ -134,3 +134,22 @@ for (const build of BUILDS) {
     assert.equal(attr(hcl.openTag, 'data-pct'), '0.0');
   });
 }
+
+for (const build of BUILDS) {
+  test(`[${build.name}] the owned row is a current fact and says as of when`, () => {
+    // Owned shares are today's byte counts of today's repositories, not a
+    // number over the period, so the row carries data-window="current" and the
+    // as-of label instead of a window statement.
+    const section = element(page(build.dir), 'github-profile__section--languages');
+    const list = element(section.inner, 'github-profile__languages');
+    assert.match(list.openTag, /data-window="?current"?/);
+    assert.equal(element(section.inner, 'github-profile__window'), null, 'no window statement');
+    const asOf = element(section.inner, 'github-profile__as-of');
+    assert.ok(asOf, 'the as-of label renders');
+    assert.equal(asOf.name, 'p');
+    assert.ok(
+      section.inner.indexOf(asOf.outer) < section.inner.indexOf(list.outer),
+      'after the title, before the list',
+    );
+  });
+}

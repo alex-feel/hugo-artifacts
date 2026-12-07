@@ -1,0 +1,29 @@
+{{/*
+  The "as of <build date>" label on a current fact: stars, memberships, years
+  on GitHub and owned language shares are today's values rather than numbers
+  over the card's period, so each says when "today" was.
+
+  The localized prefix sits OUTSIDE the <time> element and the date label
+  inside it, whose datetime attribute carries the build day: a consuming
+  site's script that re-renders the label from datetime must not destroy the
+  prefix. The element is announced text, never aria-hidden, and a caller
+  never places it inside a unit-word span. Nothing renders under as-of
+  "none"; the fact's own element keeps data-window="current" either way.
+
+  Context expectations:
+  - .mode (string)       "relative", "date" or "none" (the shortcode's as-of
+                         parameter).
+  - .tag (string)        "span" (inline, after the fact's text) or "p" (a
+                         block after a section title).
+
+  Output: <span|p class="github-profile__as-of">as of <time
+  class="github-profile__time" datetime="YYYY-MM-DD">label</time></span|p>,
+  or nothing.
+*/}}
+
+{{- $day := partial "github-profile/build-day.html" "" -}}
+{{- $label := partial "github-profile/time-label.html" (dict "iso" $day "mode" .mode "day" $day) -}}
+{{- with $label -}}
+  {{- $tag := cond (eq $.tag "p") "p" "span" -}}
+  {{- printf `<%s class="github-profile__as-of">%s <time class="github-profile__time" datetime="%s">%s</time></%s>` $tag (htmlEscape (T "github_profile_as_of" | default "as of")) $day (htmlEscape .) $tag | safeHTML -}}
+{{- end -}}

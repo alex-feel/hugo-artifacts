@@ -1,71 +1,74 @@
 {{/*
-  The person's external footprint: the repositories contributed to, the
+  The person's external footprint over the period: the repositories they
+  contributed to (a commit, an issue, a pull request or a review), the
   organizations owning them, and the contributed list.
 
+  The repositories come from the period's four by-repository lists, each
+  counted once however many lists (and, under history "all", years) carry it;
+  the person's own repositories are not external. The lists hold at most 100
+  repositories each per period or year, the API's ceiling. Stars are the
+  repository's current count, a current fact rather than a number over the
+  period.
+
   Context expectations:
-  - .raw (dict)          Return value of github-profile/fetch.html. Reads
-                         .raw.user.repositoriesContributedTo (its totalCount
-                         and nodes).
+  - .lists (dict)        The period's by-repository lists
+                         (github-profile/derive-period.html).
+  - .login (string)      The person's own login.
   - .contributedLimit (int) How many repositories the list keeps, top-N by
-                         stars; 0 keeps every fetched repository.
+                         stars; 0 keeps every one.
 
   Returns a dict:
-  - externalRepos (int)  The connection's own totalCount.
-  - externalOrgs (int)   Distinct Organization owners among the nodes.
+  - externalRepos (int)  Distinct external repositories in the period.
+  - externalOrgs (int)   Distinct Organization owners among them.
   - contributed (slice)  One (dict "nameWithOwner" "description" "url"
                          "stars" "language" "ownerLogin" "ownerType") per
-                         node, sorted by stars descending and capped at
-                         contributedLimit.
+                         repository, sorted by stars descending, then by name,
+                         and capped at contributedLimit.
 */}}
 
-{{- $contributedLimit := .contributedLimit -}}
-{{- $contribNodes := slice -}}
-{{- $externalRepos := 0 -}}
-{{- with index .raw.user "repositoriesContributedTo" -}}
-  {{- $externalRepos = partial "github-profile/to-int.html" (index . "totalCount") -}}
-  {{- $contribNodes = index . "nodes" | default (slice) -}}
-{{- end -}}
-
-{{/* Every range over a raw node list skips non-map items: GitHub nulls the
-     nodes the token cannot see, and a nil entry would otherwise append an
-     entry whose every field is empty. */}}
+{{- $login := .login -}}
+{{- $seen := dict -}}
+{{- $orgs := slice -}}
 {{- $contributed := slice -}}
-{{- $externalOrgSeen := dict -}}
-{{- $externalOrgs := 0 -}}
-{{- range $contribNodes -}}
-  {{- if reflect.IsMap . -}}
-    {{- $ownerLogin := "" -}}
-    {{- $ownerType := "" -}}
-    {{- with index . "owner" -}}
-      {{- $ownerLogin = printf "%v" (or (index . "login") "") -}}
-      {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
+{{- range $key := slice "commit" "issue" "pr" "review" -}}
+  {{- range index $.lists $key | default (slice) -}}
+    {{- with index . "repository" -}}
+      {{- $name := printf "%v" (or (index . "nameWithOwner") "") -}}
+      {{- $ownerLogin := "" -}}
+      {{- $ownerType := "" -}}
+      {{- with index . "owner" -}}
+        {{- $ownerLogin = printf "%v" (or (index . "login") "") -}}
+        {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
+      {{- end -}}
+      {{- if and $name (ne $ownerLogin $login) (not (isset $seen $name)) -}}
+        {{- $seen = merge $seen (dict $name true) -}}
+        {{- if and (eq $ownerType "Organization") $ownerLogin (not (in $orgs $ownerLogin)) -}}
+          {{- $orgs = $orgs | append $ownerLogin -}}
+        {{- end -}}
+        {{- $language := "" -}}
+        {{- with index . "primaryLanguage" -}}
+          {{- $language = printf "%v" (or (index . "name") "") -}}
+        {{- end -}}
+        {{- $contributed = $contributed | append (dict
+          "nameWithOwner" $name
+          "description" (or (index . "description") "")
+          "url" (or (index . "url") "")
+          "stars" (partial "github-profile/to-int.html" (index . "stargazerCount"))
+          "language" $language
+          "ownerLogin" $ownerLogin
+          "ownerType" $ownerType
+        ) -}}
+      {{- end -}}
     {{- end -}}
-    {{- if and (eq $ownerType "Organization") $ownerLogin (not (index $externalOrgSeen $ownerLogin)) -}}
-      {{- $externalOrgSeen = merge $externalOrgSeen (dict $ownerLogin true) -}}
-      {{- $externalOrgs = add $externalOrgs 1 -}}
-    {{- end -}}
-    {{- $langName := "" -}}
-    {{- with index . "primaryLanguage" -}}
-      {{- $langName = printf "%v" (or (index . "name") "") -}}
-    {{- end -}}
-    {{- $contributed = $contributed | append (dict
-      "nameWithOwner" (printf "%v" (or (index . "nameWithOwner") ""))
-      "description" (or (index . "description") "")
-      "url" (or (index . "url") "")
-      "stars" (partial "github-profile/to-int.html" (index . "stargazerCount"))
-      "language" $langName
-      "ownerLogin" $ownerLogin
-      "ownerType" $ownerType
-    ) -}}
   {{- end -}}
 {{- end -}}
-{{- $contributed = sort $contributed "stars" "desc" -}}
-{{/* No pre-cap count is kept here: the connection's own totalCount
-     ($externalRepos) is the honest total for this list, and it also covers
-     what the API withheld past its 100-node ceiling, which a length taken
-     after the fetch cannot see. */}}
-{{- if and (gt $contributedLimit 0) (gt (len $contributed) $contributedLimit) -}}
-  {{- $contributed = first $contributedLimit $contributed -}}
+
+{{/* Stars descending, then name: sort is stable, so sorting by name first
+     leaves equal star counts in name order. */}}
+{{- $contributed = sort (sort $contributed "nameWithOwner") "stars" "desc" -}}
+{{- $externalRepos := len $contributed -}}
+{{- if and (gt .contributedLimit 0) (gt $externalRepos .contributedLimit) -}}
+  {{- $contributed = first .contributedLimit $contributed -}}
 {{- end -}}
 
-{{- return (dict "externalRepos" $externalRepos "externalOrgs" $externalOrgs "contributed" $contributed) -}}
+{{- return (dict "externalRepos" $externalRepos "externalOrgs" (len $orgs) "contributed" $contributed) -}}

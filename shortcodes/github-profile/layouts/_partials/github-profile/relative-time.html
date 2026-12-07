@@ -1,0 +1,51 @@
+{{/*
+  Converts an ISO 8601 date or timestamp to a relative phrase at calendar-day
+  granularity, counted back from the build day: "today", "yesterday",
+  "N days ago", "N months ago", "N years ago".
+
+  The difference is counted in CALENDAR DAYS between the two UTC dates, never
+  in hours or 24-hour blocks: a static build renders once and is served for at
+  least a day, so the finest unit that stays truthful between daily rebuilds
+  is the day, and a phrase like "2 hours ago" would be wrong within hours of
+  the build. Both endpoints are truncated to their UTC calendar date and
+  re-parsed in UTC explicitly, which keeps the difference an exact multiple of
+  86400 seconds regardless of the site's timeZone setting or DST. The second
+  endpoint is the build day the caller passes, never `now`, so a build that
+  runs across UTC midnight publishes a phrase that agrees with the date in
+  the markup beside it. A future date maps to "today".
+
+  Every phrase resolves through the shipped github_profile_* i18n keys
+  (plural forms selected by CLDR rules from the integer count) with English
+  defaults, so a site language without the keys still renders.
+
+  Context expectations:
+  - .iso (string)        An ISO 8601 date or timestamp.
+  - .day (string)        The build day, "YYYY-MM-DD" (github-profile/build-day.html).
+
+  Returns: the phrase, or "" when .iso does not parse.
+*/}}
+
+{{- $result := "" -}}
+{{- $t := try (time.AsTime .iso) -}}
+{{- if not $t.Err -}}
+  {{- with $t.Value -}}
+    {{- $thenMid := time.AsTime (.UTC.Format "2006-01-02") "UTC" -}}
+    {{- $dayMid := time.AsTime $.day "UTC" -}}
+    {{- $days := int (math.Div (sub $dayMid.Unix $thenMid.Unix) 86400) -}}
+    {{- if le $days 0 -}}
+      {{- $result = T "github_profile_today" | default "today" -}}
+    {{- else if eq $days 1 -}}
+      {{- $result = T "github_profile_yesterday" | default "yesterday" -}}
+    {{- else if lt $days 30 -}}
+      {{- $result = T "github_profile_days_ago" $days | default (printf "%d days ago" $days) -}}
+    {{- else if lt $days 365 -}}
+      {{- $n := int (math.Div $days 30) -}}
+      {{- $result = T "github_profile_months_ago" $n | default (cond (eq $n 1) "1 month ago" (printf "%d months ago" $n)) -}}
+    {{- else -}}
+      {{- $n := int (math.Div $days 365) -}}
+      {{- $result = T "github_profile_years_ago" $n | default (cond (eq $n 1) "1 year ago" (printf "%d years ago" $n)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $result -}}

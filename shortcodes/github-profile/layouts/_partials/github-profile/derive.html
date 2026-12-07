@@ -5,14 +5,22 @@
   and social fields itself; every computed metric comes from one partial per
   concern:
 
-  - github-profile/derive-period.html     contribution totals, the effective
-                                          history, the by-repository lists
-  - github-profile/derive-calendar.html   calendar, 90-day recency, streaks
+  - github-profile/derive-period.html     the period, its totals and its
+                                          by-repository lists
+  - github-profile/derive-calendar.html   calendar grid, the period's total,
+                                          active days and streaks
+  - github-profile/derive-commits.html    the person's own commits and the
+                                          merged count
   - github-profile/derive-languages.html  language byte shares, owned stars
   - github-profile/derive-rollup.html     per-organization rollup
   - github-profile/derive-repos.html      external repositories and
                                           organizations, contributed list
   - github-profile/derive-rank.html       the optional activity score
+
+  Every number follows one principle: the person's own created work over the
+  period the history parameter names. Facts that are current rather than
+  over a period (stars, memberships, tenure, owned language shares) keep their
+  current values, and the renderer labels them so.
 
   Every field access on remote-derived data is guarded (missing keys skip
   their feature; numeric casts go through github-profile/to-int.html), so a
@@ -110,7 +118,6 @@
 {{- $data := dict
   "apiOk" $raw.apiOk
   "degradedReason" $raw.degradedReason
-  "mergedPrCount" $raw.mergedPrCount
   "historyEffective" "year"
   "languageScope" $languageScope
   "languageAttribution" $languageAttribution
@@ -174,22 +181,28 @@
 {{- $historyEffective := $period.historyEffective -}}
 {{- $calendar := partial "github-profile/derive-calendar.html" (dict
   "raw" $raw
+  "historyEffective" $historyEffective
   "showStreak" $showStreak
 ) -}}
+{{- $commits := partial "github-profile/derive-commits.html" (dict "work" $raw.work) -}}
 {{- $langs := partial "github-profile/derive-languages.html" (dict
-  "raw" $raw
-  "lists" $period.lists
+  "user" $user
+  "code" $raw.code
+  "commits" $commits
   "languageScope" $languageScope
+  "login" $login
 ) -}}
 {{- $ownedStars := $langs.ownedStars -}}
 {{- $rollup := partial "github-profile/derive-rollup.html" (dict
   "lists" $period.lists
+  "commits" $commits
   "login" $login
   "orgRollupOwners" $orgRollupOwners
   "orgRollupLimit" $orgRollupLimit
 ) -}}
 {{- $repos := partial "github-profile/derive-repos.html" (dict
-  "raw" $raw
+  "lists" $period.lists
+  "login" $login
   "contributedLimit" $contributedLimit
 ) -}}
 
@@ -258,6 +271,7 @@
 
 {{- $rank := partial "github-profile/derive-rank.html" (dict
   "totals" $totals
+  "commits" $commits
   "ownedStars" $ownedStars
   "followers" $followers
   "historyEffective" $historyEffective
@@ -273,13 +287,16 @@
   "following" $following
   "totals" $totals
   "historyEffective" $historyEffective
+  "window" $period.window
+  "commits" $commits
   "calendarWeeks" $calendar.calendarWeeks
+  "gridTotal" $calendar.gridTotal
   "calendarTotal" $calendar.calendarTotal
-  "recentActive" $calendar.recentActive
-  "recentTotal" $calendar.recentTotal
+  "activeDays" $calendar.activeDays
   "streakCurrent" $calendar.streakCurrent
   "streakLongest" $calendar.streakLongest
   "languages" $langs.languages
+  "languagesAvailable" $langs.languagesAvailable
   "orgRollup" $rollup.orgRollup
   "orgRollupTotal" $rollup.orgRollupTotal
   "contributed" $repos.contributed

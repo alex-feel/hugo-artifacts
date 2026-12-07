@@ -1,8 +1,8 @@
 ---
 title: 'Rollup, limited to two'
-description: 'The org rollup under org-rollup-limit="2".'
+description: 'The org rollup under org-rollup-limit="2" and the contributed list under contributed-limit="3".'
 ---
 
-The rollup with its cap pulled below the canned owner count: four external owners roll up, two rows survive, and the section must say so -- the list carries the pre-cap total in `data-total` and a visible "and 2 more" note follows it. A separate page so the home page's rollup keeps rendering every owner for the avatar assertions.
+Both list caps pulled below the canned counts: six owners roll up and two rows survive, eight repositories were contributed to and three survive, and each list must say so -- it carries its pre-cap total in `data-total`, and a visible remainder note follows it. A separate page so the home page keeps rendering every row for the avatar assertions.
 
-{{< github-profile user="fixture-dev" sections="org-rollup" org-rollup-limit="2" avatar="hotlink" >}}
+{{< github-profile user="fixture-dev" sections="org-rollup,contributed" org-rollup-limit="2" contributed-limit="3" avatar="hotlink" >}}

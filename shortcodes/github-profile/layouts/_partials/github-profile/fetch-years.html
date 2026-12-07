@@ -1,0 +1,90 @@
+{{/*
+  The yearly contribution blocks behind history="all": the totals and
+  calendars of every contribution year, then the four by-repository lists of
+  every year, in requests of at most four years each
+  (github-profile/year-chunks.html says why four).
+
+  The totals and the lists travel in separate requests: one request carrying
+  both for seven years timed out at GitHub's gateway, and the lists reach a
+  repository through a non-null path, so a repository the token may not read
+  nulls the whole user of its request and loses that request's lists only.
+
+  Every totals request goes out, oldest years first, before the first lists
+  request. The first request that fails after its retries -- in transport, in
+  its envelope, or with a null user -- stops the yearly requests: the card
+  then covers the last 12 months for every number and says so, and this
+  partial writes the one warning that names the failed request.
+
+  Context expectations:
+  - .login (string)      The person's login.
+  - .window (dict)       The github-profile/window.html dict.
+  - .years (slice)       contributionYears as the snapshot returned it.
+  - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
+  - .position (text.Position) The shortcode call position, for the warning.
+
+  Returns (dict):
+  - .ok (bool)           Every request of both kinds resolved.
+  - .years (slice)       The years requested, ascending, as integers.
+  - .totals (map)        y<YEAR> -> the decoded totals and calendar block.
+  - .lists (map)         y<YEAR> -> the decoded by-repository lists block.
+*/}}
+
+{{- $ctx := . -}}
+{{- $chunks := partial "github-profile/year-chunks.html" (dict "years" .years "window" .window) -}}
+{{- $years := slice -}}
+{{- range $chunks -}}
+  {{- range .items -}}
+    {{- $years = $years | append . -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $failed := false -}}
+{{- $blocks := dict "yearTotals" (dict) "yearLists" (dict) -}}
+{{- range $kind := slice "yearTotals" "yearLists" -}}
+  {{- range $chunks -}}
+    {{- if $failed -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $chunkYears := .items -}}
+    {{- $span := printf "%d" (index $chunkYears 0) -}}
+    {{- if gt (len $chunkYears) 1 -}}
+      {{- $span = printf "%d-%d" (index $chunkYears 0) (index $chunkYears (sub (len $chunkYears) 1)) -}}
+    {{- end -}}
+    {{- $what := cond (eq $kind "yearTotals") "totals" "lists" -}}
+    {{- $req := partial "github-profile/graphql-request.html" (dict
+      "kind" (cond (eq $kind "yearTotals") "year-totals" "year-lists")
+      "body" (partial "github-profile/build-query.html" (dict "kind" $kind "login" $ctx.login "window" $ctx.window "years" $chunkYears))
+      "user" $ctx.login
+      "day" $ctx.day
+      "token" $ctx.token
+      "tokenFp" $ctx.tokenFp
+    ) -}}
+    {{/* Every year the request named must come back as a block. */}}
+    {{- $user := index $req.data "user" -}}
+    {{- $resolved := and $req.ok (reflect.IsMap $user) -}}
+    {{- if $resolved -}}
+      {{- range $chunkYears -}}
+        {{- if not (reflect.IsMap (index $user (printf "y%d" .))) -}}
+          {{- $resolved = false -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $resolved -}}
+      {{- $blocks = merge $blocks (dict $kind (merge (index $blocks $kind) $user)) -}}
+    {{- else -}}
+      {{- $failed = true -}}
+      {{- if $req.hostDown -}}
+        {{- warnf "[github-profile] Skipping the yearly contribution %s for %s of user %q: api.github.com was marked unreachable earlier in this build. Falling back to the last 12 months for every number on the card. See %s" $what $span $ctx.login $ctx.position -}}
+      {{- else -}}
+        {{- warnf "[github-profile] Failed to fetch the yearly contribution %s for %s of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Falling back to the last 12 months for every number on the card. See %s" $what $span $ctx.login $req.attempts $req.errorClass $req.statusCode ($req.message | default "GraphQL envelope carried no user data") $ctx.position -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict
+  "ok" (not $failed)
+  "years" $years
+  "totals" (index $blocks "yearTotals")
+  "lists" (index $blocks "yearLists")
+) -}}

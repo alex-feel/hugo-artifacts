@@ -23,7 +23,7 @@
 // swallowed, and an extra one is a failure no page asked for.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BUILDS, FAILURE_BUILD, buildLog, logLines} from './helpers.js';
+import {BUILDS, FAILURE_BUILD, FAILURE_PAGES, buildLog, contentLine, logLines} from './helpers.js';
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -31,23 +31,60 @@ function escapeRegExp(text) {
 
 // One expected warning: the message as the module writes it, then " See " and
 // the call's position, which Hugo prints quoted on some platforms and with
-// either path separator.
-function warning(message, page, line) {
+// either path separator. The line is read from the page itself.
+function warning(message, page) {
+  const line = contentLine('content-failure', page);
   return new RegExp(
     `^WARN\\s+${escapeRegExp(message)} See "?[^"]*content-failure[\\\\/]${escapeRegExp(page)}:${line}:1"?$`,
   );
 }
 
+const SERVER =
+  'after 5 attempt(s) (errorClass=server, statusCode=502, message="HTTP 502 (server error)")';
+const WORK_OMITTED =
+  'Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row.';
+const WIDE = Array.from({length: 10}, (_, i) => `wide-org/r${String(i + 1).padStart(2, '0')}`);
+
 const FAILURE_WARNINGS = [
   warning(
-    '[github-profile] Failed to fetch the authorship counts for user "fixture-dev" after 5 attempt(s) (errorClass=server, statusCode=502, message="HTTP 502 (server error)"). Weighting the worked-in language row by contribution-window commit counts instead.',
-    'languages-worked-in-degraded.md',
-    9,
+    `[github-profile] Failed to fetch pull-request page 2 (last 12 months) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
+    'pr-page.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 2 for 1 repositories (fixture-labs/toolkit) of user "fixture-dev" ${SERVER}. ${WORK_OMITTED}`,
+    'history.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch commit page 2 of 1 pull request(s) (fixture-labs/toolkit#102) for user "fixture-dev" ${SERVER}. ${WORK_OMITTED}`,
+    'pr-commits.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch the languages of 7 repositories (another-org/pipeline, fixture-labs/docs-site, fixture-labs/toolkit, mega-org/monolith, open-fixture/parser, open-fixture/rebase-lab, solo-maintainer/gadget) of user "fixture-dev" ${SERVER}. Omitting the worked-in language row.`,
+    'languages.md',
+  ),
+  warning(
+    `[github-profile] GitHub withheld 1 of 6 entries (fixture-labs/toolkit) in the default-branch history request for user "fixture-dev" (message: "Could not resolve to a Repository with the name 'fixture-labs/toolkit'."). Omitting the commit counts of fixture-labs, the headline commit count, the activity score and the worked-in language row.`,
+    'withheld.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch the yearly contribution totals for 2023-2025 of user "fixture-dev" ${SERVER}. Falling back to the last 12 months for every number on the card.`,
+    'years.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch pull-request page 1 (year 2023) for user "fixture-dev" ${SERVER}. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row.`,
+    'pr-chain.md',
+  ),
+  warning(
+    `[github-profile] Failed to fetch default-branch history page 1 for 10 repositories (${WIDE.join(', ')}) of user "fixture-wide" ${SERVER}. ${WORK_OMITTED}`,
+    'history-batches.md',
+  ),
+  warning(
+    `[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user "fixture-restricted" (typically an organization policy restricting the token; message: "Although you appear to have the correct authorization credentials, the \`fixture-labs\` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited."). Rendering without the per-organization rollup, the external repositories and organizations, the contributed list, the commit counts, the activity score and the worked-in language row.`,
+    'restricted.md',
   ),
   warning(
     `[github-profile] GitHub GraphQL rejected the profile query for user "no-such-fixture-user" (errorClass=not-found, message="Could not resolve to a User with the login of 'no-such-fixture-user'."). Rendering the identity chip.`,
     'unknown-user.md',
-    8,
   ),
 ];
 
@@ -100,6 +137,7 @@ test('[failure] the captured log is the real one', () => {
 });
 
 test("[failure] the build warned exactly once per failure page, in the module's own words", () => {
+  assert.equal(FAILURE_WARNINGS.length, FAILURE_PAGES.length, 'one expected warning per page');
   const warnings = logLines(FAILURE_BUILD.name).filter((line) => line.startsWith('WARN'));
   assert.equal(
     warnings.length,

@@ -1,6 +1,7 @@
 {{/*
   Pinned repositories: the person's own "look at this first" curation, up to
-  the six GitHub allows.
+  the six GitHub allows. Their stars are a current fact, so the list carries
+  data-window="current" and the as-of label follows the title.
 
   Context: the render.html context dict (.d carries the normalized data).
 */}}
@@ -9,7 +10,8 @@
 {{- if gt (len $d.pinned) 0 -}}
 <section class="github-profile__section github-profile__section--pinned">
   {{- partial "github-profile/section-title.html" (dict "token" "pinned" "key" "github_profile_pinned_label" "fallback" "Pinned repositories") }}
-  <ul class="github-profile__pinned" aria-label="{{ T "github_profile_pinned_label" | default "Pinned repositories" }}">
+  {{ partial "github-profile/as-of.html" (dict "mode" .asOf "tag" "p") }}
+  <ul class="github-profile__pinned" aria-label="{{ T "github_profile_pinned_label" | default "Pinned repositories" }}" data-window="current">
     {{- range $d.pinned }}
     <li class="github-profile__pinned-item"
         data-repo="{{ .nameWithOwner }}"

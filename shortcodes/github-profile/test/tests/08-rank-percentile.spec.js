@@ -16,21 +16,21 @@
 // it is a coarse bucket, and the percentile is the figure the module
 // documents as "the whole story -- no black box".
 //
-// The fixture could not see this before. Its snapshot resolved to 7.4, and a
-// value with a nonzero decimal renders identically whether or not the fix is
-// present. `followers` is the one rank input the module never displays --
-// it feeds the score and nothing else -- so it is tuned to put the percentile
-// exactly on a whole number without disturbing any other assertion.
+// A value with a nonzero decimal renders identically whether or not the fix
+// is present, so the fixture must land ON a whole number. `followers` is the
+// one rank input the module never displays -- it feeds the score and nothing
+// else -- so it is tuned to put the percentile exactly on a whole number
+// without disturbing any other assertion.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {BUILDS, page, element, decodeEntities} from './helpers.js';
 
-// The percentile the fixture's snapshot resolves to, and the reason the
-// snapshot has the followers count it has: 8.0 exercises the case, 7.4 could
-// not. The level is unchanged either way -- both sit under the 12.5
-// threshold, so the rank still reads A+.
-const EXPECTED_PERCENTILE = '8.0';
-const EXPECTED_LEVEL = 'A+';
+// The percentile the fixture resolves to, and the reason the snapshot has the
+// followers count it has: with commits 31, pull requests 9, issues 96,
+// reviews 188 and owned stars 233, followers 10 puts the score exactly on
+// 48.0, a whole number, inside the B+ bucket (37.5 to 50).
+const EXPECTED_PERCENTILE = '48.0';
+const EXPECTED_LEVEL = 'B+';
 
 const attr = (openTag, name) => {
   const match = new RegExp(`${name}="?([^"\\s>]+)"?`).exec(openTag);
@@ -57,17 +57,14 @@ for (const build of BUILDS) {
   });
 
   test(`[${build.name}] the level still agrees with the percentile beside it`, () => {
-    // A guard on the fixture change itself: the percentile moved to reach the
-    // whole-number case, and it had to stay inside the same threshold bucket
-    // so the rank the rest of the suite reads is unchanged.
+    // The level is read from the same thresholds the percentile is compared
+    // against, so the two published attributes must agree.
     const rank = element(page(build.dir), 'github-profile__rank');
     // Decoded because the plain build escapes the level's plus sign as
     // A&#43; while the minified build leaves A+ alone -- the two trees only
     // compare after decoding.
     assert.equal(decodeEntities(attr(rank.openTag, 'data-rank-level')), EXPECTED_LEVEL);
-    assert.ok(
-      Number.parseFloat(EXPECTED_PERCENTILE) <= 12.5,
-      `${EXPECTED_LEVEL} is the bucket at or below the 12.5 threshold`,
-    );
+    const pct = Number.parseFloat(EXPECTED_PERCENTILE);
+    assert.ok(pct > 37.5 && pct <= 50, `${EXPECTED_LEVEL} is the bucket above 37.5 up to 50`);
   });
 }

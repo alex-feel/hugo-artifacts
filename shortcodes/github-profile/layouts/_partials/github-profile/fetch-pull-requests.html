@@ -1,0 +1,183 @@
+{{/*
+  Every pull request the person opened in the period, with the commits they
+  authored in each: one page chain per period (the 12-month window, or each
+  contribution year oldest first), then the commit pages of the pull
+  requests holding more than 100 commits.
+
+  A chain's length is bounded by its first page alone: div (totalCount + 99)
+  100 pages, and each later page is requested only while the previous one
+  said hasNextPage. Hugo's seq 2 1 is [2 1] (seq counts down), so for a
+  one-page chain the loop below still iterates; its first statement stops it
+  before anything is requested.
+
+  The first request that fails after its retries -- a page, or a commit page
+  -- stops every later work request of the card: no further page, chain or
+  commit page goes out here, and the caller sends no history request. Each
+  request's budget is two minutes, so stopping keeps a slow GitHub from
+  holding a card past the site's render timeout. The failed request warns
+  once, and the remaining requests are not reported.
+
+  A commit page request carries up to ten pull requests, each addressed by
+  owner, name and number. An entry GitHub answers with null inside an
+  answered request (a repository the token may not read) is withheld: its
+  pull request's own commits are incomplete, its repository is reported to
+  the caller, and one warning per request names it. A withheld entry is not
+  a failed request -- a retry would meet the same refusal -- so the other
+  requests still go out.
+
+  Context expectations:
+  - .chains (slice)      One (dict "from" "to" "label") per period, oldest first.
+  - .login (string)      The login as the call named it (cache key, warnings).
+  - .apiLogin (string)   The login the snapshot returned.
+  - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
+  - .position (text.Position) The shortcode call position, for the warnings.
+
+  Returns (dict):
+  - .failed (bool)       A request failed after its retries; nothing was sent
+                         after it.
+  - .pagesOk (bool)      Every pull-request page resolved (a failed commit
+                         page leaves it true: the pages had all resolved
+                         before the first commit page was sent).
+  - .prs (slice)         The records of github-profile/pull-request-page.html,
+                         their "own" counts completed from the commit pages.
+  - .prCommitFailedRepos (slice) Repositories with a withheld pull request.
+*/}}
+
+{{- $ctx := . -}}
+{{- $req := dict "login" .login "apiLogin" .apiLogin "token" .token "tokenFp" .tokenFp "day" .day "position" .position -}}
+{{- $records := slice -}}
+{{- $failed := false -}}
+{{- $pagesOk := true -}}
+
+{{- range $chain := .chains -}}
+  {{- if $failed -}}
+    {{- break -}}
+  {{- end -}}
+  {{- $page := partial "github-profile/pull-request-page.html" (merge $req (dict "from" $chain.from "to" $chain.to "after" "" "page" 1 "label" $chain.label)) -}}
+  {{- if not $page.ok -}}
+    {{- $failed = true -}}
+    {{- $pagesOk = false -}}
+    {{- break -}}
+  {{- end -}}
+  {{/* Record by record: `append` flattens a slice only into a slice of the
+       same element type, and appends a slice of another type as ONE element,
+       so an empty page (a []interface{}) followed by a page of records would
+       otherwise nest that page inside the list. */}}
+  {{- range $page.records -}}
+    {{- $records = $records | append . -}}
+  {{- end -}}
+  {{- $pages := div (add $page.total 99) 100 -}}
+  {{- $more := $page.more -}}
+  {{- $cursor := $page.cursor -}}
+  {{- range $p := seq 2 $pages -}}
+    {{- if not $more -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $next := partial "github-profile/pull-request-page.html" (merge $req (dict "from" $chain.from "to" $chain.to "after" $cursor "page" $p "label" $chain.label)) -}}
+    {{- if not $next.ok -}}
+      {{- $failed = true -}}
+      {{- $pagesOk = false -}}
+      {{- break -}}
+    {{- end -}}
+    {{- range $next.records -}}
+      {{- $records = $records | append . -}}
+    {{- end -}}
+    {{- $more = $next.more -}}
+    {{- $cursor = $next.cursor -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Commit pages: page k of every pull request that still has more, ten
+     pull requests per request, until none has more. */}}
+{{- $withheld := slice -}}
+{{- $maxPages := 1 -}}
+{{- range $records -}}
+  {{- if .more -}}
+    {{- $maxPages = math.Max $maxPages (div (add .total 99) 100) | int -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (not $failed) (gt $maxPages 1) -}}
+  {{- range $k := seq 2 $maxPages -}}
+    {{- if $failed -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $open := slice -}}
+    {{- range $i, $r := $records -}}
+      {{- if $r.more -}}
+        {{- $open = $open | append $i -}}
+      {{- end -}}
+    {{- end -}}
+    {{- range $batch := partial "github-profile/batches.html" (dict "items" $open "size" 10) -}}
+      {{- if $failed -}}
+        {{- break -}}
+      {{- end -}}
+      {{- $entries := slice -}}
+      {{- $names := slice -}}
+      {{- range $batch.items -}}
+        {{- $r := index $records . -}}
+        {{- $parts := split $r.repo "/" -}}
+        {{- $entries = $entries | append (dict "owner" (index $parts 0) "name" (index $parts 1) "number" $r.number "after" $r.cursor) -}}
+        {{- $names = $names | append (printf "%s#%d" $r.repo $r.number) -}}
+      {{- end -}}
+      {{- $res := partial "github-profile/graphql-request.html" (dict
+        "kind" "pull-request-commits"
+        "body" (partial "github-profile/build-query.html" (dict "kind" "pullRequestCommits" "entries" $entries))
+        "user" $ctx.login
+        "day" $ctx.day
+        "token" $ctx.token
+        "tokenFp" $ctx.tokenFp
+      ) -}}
+      {{- if not $res.ok -}}
+        {{- $failed = true -}}
+        {{- if $res.hostDown -}}
+          {{- warnf "[github-profile] Skipping commit page %d of %d pull request(s) (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row. See %s" $k (len $names) (delimit $names ", ") $ctx.login $ctx.position -}}
+        {{- else -}}
+          {{- warnf "[github-profile] Failed to fetch commit page %d of %d pull request(s) (%s) for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Skipping the remaining work requests and omitting every commit count, the activity score and the worked-in language row. See %s" $k (len $names) (delimit $names ", ") $ctx.login $res.attempts $res.errorClass $res.statusCode $res.message $ctx.position -}}
+        {{- end -}}
+        {{- break -}}
+      {{- end -}}
+      {{/* Decode by alias index: p<j> answers $batch.items position j. */}}
+      {{- $updates := dict -}}
+      {{- $nulled := slice -}}
+      {{- $nulledOwners := slice -}}
+      {{- range $j, $i := $batch.items -}}
+        {{- $r := index $records $i -}}
+        {{- $commits := false -}}
+        {{- with index $res.data (printf "p%d" $j) -}}
+          {{- with index . "pullRequest" -}}
+            {{- with index . "commits" -}}
+              {{- $commits = . -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if reflect.IsMap $commits -}}
+          {{- $more := false -}}
+          {{- $cursor := "" -}}
+          {{- with index $commits "pageInfo" -}}
+            {{- $more = eq (index . "hasNextPage") true -}}
+            {{- $cursor = printf "%v" (or (index . "endCursor") "") -}}
+          {{- end -}}
+          {{- $own := partial "github-profile/own-commits.html" (dict "nodes" (index $commits "nodes") "apiLogin" $ctx.apiLogin) -}}
+          {{- $updates = merge $updates (dict (string $i) (merge $r (dict "own" (add $r.own $own) "cursor" $cursor "more" (and $more (ne $cursor ""))))) -}}
+        {{- else -}}
+          {{- $updates = merge $updates (dict (string $i) (merge $r (dict "more" false))) -}}
+          {{- $nulled = $nulled | append (printf "%s#%d" $r.repo $r.number) -}}
+          {{- $withheld = $withheld | append $r.repo -}}
+          {{- if not (in $nulledOwners $r.owner) -}}
+            {{- $nulledOwners = $nulledOwners | append $r.owner -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if gt (len $nulled) 0 -}}
+        {{- warnf "[github-profile] GitHub withheld %d of %d entries (%s) in the pull-request commit request for user %q (message: %q). Omitting the commit counts of %s, the headline commit count, the activity score and the worked-in language row. See %s" (len $nulled) (len $names) (delimit $nulled ", ") $ctx.login ($res.message | default "no error detail") (delimit $nulledOwners ", ") $ctx.position -}}
+      {{- end -}}
+      {{- $next := slice -}}
+      {{- range $i, $r := $records -}}
+        {{- $next = $next | append (index $updates (string $i) | default $r) -}}
+      {{- end -}}
+      {{- $records = $next -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "failed" $failed "pagesOk" $pagesOk "prs" $records "prCommitFailedRepos" (uniq $withheld)) -}}

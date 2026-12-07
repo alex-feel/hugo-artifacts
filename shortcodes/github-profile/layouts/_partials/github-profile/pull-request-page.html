@@ -1,0 +1,120 @@
+{{/*
+  Requests and decodes one page of the pull requests a person opened in one
+  period, and warns when it fails.
+
+  Each pull request becomes a compact record: its repository and owner, its
+  number, whether it was merged, how many of its first 100 commits the person
+  authored (the commit's primary author, compared with the login the
+  snapshot returned, so both sides carry GitHub's own spelling; commits by
+  other authors are theirs, not the person's), and the cursor of its commit
+  list when it holds more than 100 commits. A node whose pull request is null
+  is skipped, as every remote field is guarded here.
+
+  Context expectations:
+  - .from, .to (string)  The period's DateTime bounds.
+  - .after (string)      The page cursor; "" for the first page.
+  - .page (int)          The page number, for the warning.
+  - .label (string)      The period, for the warning ("last 12 months",
+                         "year 2024").
+  - .login (string)      The login as the call named it (cache key, warning).
+  - .apiLogin (string)   The login the snapshot returned.
+  - .token, .tokenFp, .day (string) As github-profile/fetch-retry.html takes them.
+  - .position (text.Position) The shortcode call position, for the warning.
+
+  Returns (dict):
+  - .ok (bool)           The page resolved.
+  - .total (int)         The connection's totalCount: pull requests opened in
+                         the period.
+  - .more (bool), .cursor (string) The connection's pageInfo.
+  - .records (slice)     One (dict "repo" "owner" "ownerType" "number"
+                         "merged" "own" "total" "cursor" "more") per pull
+                         request.
+*/}}
+
+{{- $ctx := . -}}
+{{- $req := partial "github-profile/graphql-request.html" (dict
+  "kind" "pull-requests"
+  "body" (partial "github-profile/build-query.html" (dict "kind" "pullRequests" "login" .login "from" .from "to" .to "after" .after))
+  "user" .login
+  "day" .day
+  "token" .token
+  "tokenFp" .tokenFp
+) -}}
+
+{{- $connection := false -}}
+{{- with index $req.data "user" -}}
+  {{- with index . "contributionsCollection" -}}
+    {{- with index . "pullRequestContributions" -}}
+      {{- if reflect.IsMap . -}}
+        {{- $connection = . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $out := dict "ok" false "total" 0 "more" false "cursor" "" "records" (slice) -}}
+{{- if and $req.ok $connection -}}
+  {{- $records := slice -}}
+  {{- range index $connection "nodes" | default (slice) -}}
+    {{- $pr := false -}}
+    {{- if reflect.IsMap . -}}
+      {{- $pr = index . "pullRequest" -}}
+    {{- end -}}
+    {{- if reflect.IsMap $pr -}}
+      {{- $repo := "" -}}
+      {{- $owner := "" -}}
+      {{- $ownerType := "" -}}
+      {{- with index $pr "repository" -}}
+        {{- $repo = printf "%v" (or (index . "nameWithOwner") "") -}}
+        {{- with index . "owner" -}}
+          {{- $owner = printf "%v" (or (index . "login") "") -}}
+          {{- $ownerType = printf "%v" (or (index . "__typename") "") -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $own := 0 -}}
+      {{- $total := 0 -}}
+      {{- $cursor := "" -}}
+      {{- $more := false -}}
+      {{- with index $pr "commits" -}}
+        {{- $total = partial "github-profile/to-int.html" (index . "totalCount") -}}
+        {{- with index . "pageInfo" -}}
+          {{- $more = eq (index . "hasNextPage") true -}}
+          {{- $cursor = printf "%v" (or (index . "endCursor") "") -}}
+        {{- end -}}
+        {{- $own = partial "github-profile/own-commits.html" (dict "nodes" (index . "nodes") "apiLogin" $ctx.apiLogin) -}}
+      {{- end -}}
+      {{- if $repo -}}
+        {{- $records = $records | append (dict
+          "repo" $repo
+          "owner" $owner
+          "ownerType" $ownerType
+          "number" (partial "github-profile/to-int.html" (index $pr "number"))
+          "merged" (eq (index $pr "merged") true)
+          "own" $own
+          "total" $total
+          "cursor" $cursor
+          "more" (and $more (ne $cursor ""))
+        ) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $more := false -}}
+  {{- $cursor := "" -}}
+  {{- with index $connection "pageInfo" -}}
+    {{- $more = eq (index . "hasNextPage") true -}}
+    {{- $cursor = printf "%v" (or (index . "endCursor") "") -}}
+  {{- end -}}
+  {{- $out = dict
+    "ok" true
+    "total" (partial "github-profile/to-int.html" (index $connection "totalCount"))
+    "more" (and $more (ne $cursor ""))
+    "cursor" $cursor
+    "records" $records
+  -}}
+{{- else if $req.hostDown -}}
+  {{- warnf "[github-profile] Skipping pull-request page %d (%s) for user %q: api.github.com was marked unreachable earlier in this build. Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row. See %s" .page .label .login .position -}}
+{{- else -}}
+  {{- warnf "[github-profile] Failed to fetch pull-request page %d (%s) for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Skipping the remaining work requests and omitting every commit count, the merged count, the activity score and the worked-in language row. See %s" .page .label .login $req.attempts $req.errorClass $req.statusCode ($req.message | default "GraphQL envelope carried no user data") .position -}}
+{{- end -}}
+
+{{- return $out -}}

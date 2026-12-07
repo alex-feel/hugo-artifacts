@@ -4,11 +4,11 @@
 # site is offline instead: layouts/_partials/github-profile/fetch-once.html
 # shadows the module's single network attempt and answers each request from
 # the canned responses in data/github-profile-fetch.json. Everything above that
-# transport -- the fetch partial with its retries and warnings, the query
-# builder, derive, render, and all the section templates -- runs for real,
-# which is the whole point: the suite asserts the markup and the log those
-# templates produce. The runners export a placeholder HUGO_GITHUB_TOKEN, which
-# the module checks before any request and the seam never sends.
+# transport -- the fetch partials with their page chains, retries and warnings,
+# the query builder, derive, render, and all the section templates -- runs for
+# real, which is the whole point: the suite asserts the markup and the log
+# those templates produce. The runners export a placeholder HUGO_GITHUB_TOKEN,
+# which the module checks before any request and the seam never sends.
 #
 # The suite builds this site FOUR times: plain and with --minify, because the
 # defect it pins (a whitespace text node eating the note separator's leading
@@ -31,14 +31,26 @@ defaultContentLanguage = 'en'
 # failure page's widget would be answered as if nothing were meant to fail.
 disableKinds = ['taxonomy', 'term', 'rss']
 
+# The home page also renders as Markdown, which is what selects the module's
+# github-profile.markdown.md variant over its HTML entry template. An [outputs]
+# list REPLACES the default for its page kind, so 'html' is restated here.
+[outputs]
+  home = ['html', 'markdown']
+
 # The locale is pinned because the module formats counts through
 # lang.FormatNumber, and the floor note's grouped number ("7,934") is one of the
-# strings the suite asserts byte for byte.
+# strings the suite asserts byte for byte. Russian is the second language
+# because its plural rules have three forms where English has two, so one
+# Russian strip shows the one, few and many forms of the unit words at once.
 [languages]
 
   [languages.en]
     locale = 'en-US'
     weight = 1
+
+  [languages.ru]
+    locale = 'ru-RU'
+    weight = 2
 
 [module]
 

@@ -1,0 +1,33 @@
+{{/*
+  Resolves the display label of a date under the shortcode's `as-of`
+  display parameter.
+
+  "date" formats the localized absolute date through the :date_medium token
+  (Hugo localizes it, so no i18n key is needed), which never goes stale
+  whatever the rebuild cadence; "relative" delegates to relative-time.html
+  (calendar-day granularity, accurate whenever the site rebuilds at least
+  daily); "none" returns "".
+
+  Context expectations:
+  - .iso (string)        An ISO 8601 date.
+  - .mode (string)       "relative", "date" or "none".
+  - .day (string)        The build day, for "relative".
+
+  Returns: the label, or "" under "none" or when .iso does not parse.
+*/}}
+
+{{- $result := "" -}}
+{{- if and .iso (ne .mode "none") -}}
+  {{- if eq .mode "date" -}}
+    {{- $t := try (time.AsTime .iso) -}}
+    {{- if not $t.Err -}}
+      {{- with $t.Value -}}
+        {{- $result = time.Format ":date_medium" . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $result = partial "github-profile/relative-time.html" (dict "iso" .iso "day" .day) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $result -}}

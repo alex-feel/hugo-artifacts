@@ -9,12 +9,17 @@
                          avatar and the organization avatars in the rollup
                          and membership lists.
   - .attribution (bool)  Whether to render the source line.
+  - .mergedPrs (bool)    Whether the headline adds the merged count.
+  - .asOf (string)       "relative", "date" or "none": the display mode of the
+                         as-of label on current facts.
   - .extraClass (string) Additional CSS classes for the root element.
   - .position (text.Position) Shortcode call position (used in warnings).
 
-  Output: an <article> element with BEM class github-profile. Each active
-  section renders only when its data resolved, so partial API data omits a
-  section instead of breaking the widget. On full degradation the widget
+  Output: an <article> element with BEM class github-profile, whose
+  data-history names the period the numbers actually cover (history "all"
+  falls back to "year" when a yearly request failed). Each active section
+  renders only when its data resolved, so partial API data omits a section
+  instead of breaking the widget. On full degradation the widget
   renders the zero-API identity chip and carries the github-profile--degraded
   modifier plus a data-state attribute naming the reason.
 */}}

@@ -19,21 +19,14 @@
 // the shared content directory without costing the offline logs their silence.
 //
 // The identity chip the widget degrades to has its subject in the failure
-// build: a login GitHub does not know, answered with GitHub's not-found
-// envelope and classified by the module's real fetch partial.
+// build (18-failure-arms.spec.js): a login GitHub does not know, answered with
+// GitHub's not-found envelope and classified by the module's real fetch
+// partial.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
-import {
-  BUILDS,
-  FAILURE_BUILD,
-  UNKNOWN_USER_PAGE,
-  page,
-  element,
-  elementsByClass,
-  attrValue,
-} from './helpers.js';
+import {BUILDS, page, element, elementsByClass, attrValue} from './helpers.js';
 
 const originDir = resolve(process.env.FIXTURE_PUBLIC_ORIGIN ?? 'fixture/public/origin');
 const originLog = resolve(process.env.HUGO_BUILD_LOG_ORIGIN ?? 'hugo-build-origin.log');
@@ -105,15 +98,3 @@ for (const build of BUILDS) {
     assert.ok(!widget.outer.includes('<img'), 'nothing offline may render an image');
   });
 }
-
-test('[failure] a login GitHub does not know degrades to the identity chip', () => {
-  const widget = element(page(FAILURE_BUILD.dir, UNKNOWN_USER_PAGE), 'github-profile');
-  assert.ok(widget, 'the unknown-user page renders the widget');
-  assert.ok(
-    widget.classes.includes('github-profile--degraded'),
-    'the widget carries the degraded modifier',
-  );
-  assert.equal(attrValue(widget.openTag, 'data-state'), 'not-found');
-  assert.ok(element(widget.inner, 'github-profile__degraded-chip'), 'and renders the chip');
-  assert.ok(!widget.outer.includes('<img'), 'with no image');
-});

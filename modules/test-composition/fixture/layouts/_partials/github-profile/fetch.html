@@ -31,22 +31,28 @@
 
   Context and return contract: identical to the module partial (see
   shortcodes/github-profile/layouts/_partials/github-profile/fetch.html). The
-  fields this fixture never exercises are represented by falsy values of the
-  right shape, exactly as the module's own test seam represents its "or nil"
-  fields.
+  fields this fixture never exercises are represented by empty values of the
+  right shape: no yearly block, and work and worked-in requests marked as not
+  sent.
 */}}
 
 {{- $requestedLogin := .user -}}
 {{- $position := .position -}}
 
+{{/* The window is the module's own, from the module's own build day, so the
+     derive partials receive the dict they read under history "year". No
+     work request is represented as sent: the fixture's card renders identity
+     and memberships only. */}}
 {{- $result := dict
   "apiOk" false
   "degradedReason" "not-found"
   "user" false
+  "window" (partial "github-profile/window.html" (dict "day" (partial "github-profile/build-day.html" "") "history" "year"))
   "yearTotals" (dict)
-  "mergedPrCount" -1
-  "authorshipOk" false
-  "authorship" (dict)
+  "yearLists" (dict)
+  "yearsOk" true
+  "work" (dict "requested" false "failed" false "listsOk" true "prsOk" false "prs" (slice) "pushes" (dict) "prCommitFailedRepos" (slice) "historyFailedRepos" (slice))
+  "code" (dict "requested" false "ok" false "repos" (dict))
 -}}
 
 {{- $file := printf "github-profile-fetch-%s" (site.Params.github_profile_fixture_avatars | default "offline") -}}

@@ -20,6 +20,7 @@ import {
   isWrapper,
   extractedText,
   textOf,
+  attrValue,
 } from './helpers.js';
 
 const MINIFIED = BUILDS[1];
@@ -64,7 +65,7 @@ test('the minified build publishes the separating space between the two bytes it
   // discards either way.
   assert.ok(
     page(MINIFIED.dir).includes(
-      'contributions</span></span> <span class=github-profile__calendar-period>last 12 months</span>',
+      'contributions</span></span> <span class=github-profile__window data-window=year ',
     ),
     'the total wrapper must close on its unit, with the literal space and then the window',
   );
@@ -88,10 +89,45 @@ test('the minified summary carries exactly one whitespace character between its 
 test('the calendar grid still announces the same total it prints', () => {
   // A guard against the summary being "fixed" by dropping an element: the
   // aria-label is the only announcement left when a site hides the summary,
-  // so the two must agree.
+  // so the two must agree. Under history "year" the grid and the summary
+  // cover the same 12 months.
   for (const build of BUILDS) {
     const grid = element(page(build.dir), 'github-profile__calendar');
     assert.match(grid.openTag, /data-total="?408"?/);
+    assert.match(grid.openTag, /aria-label="408 contributions"/);
     assert.ok(textOf(calendarSummary(build.dir).inner).includes('408'));
   }
 });
+
+for (const build of BUILDS) {
+  test(`[${build.name}] the grid's streak attributes carry the streaks the spans print`, () => {
+    const grid = element(page(build.dir), 'github-profile__calendar');
+    const spans = elementsByClass(page(build.dir), 'github-profile__streak');
+    const raw = Object.fromEntries(
+      spans.map((s) => [attrValue(s.openTag, 'data-streak'), attrValue(s.openTag, 'data-raw')]),
+    );
+    assert.deepEqual(raw, {current: '12', longest: '21'});
+    assert.equal(attrValue(grid.openTag, 'data-current-streak'), raw.current);
+    assert.equal(attrValue(grid.openTag, 'data-longest-streak'), raw.longest);
+  });
+
+  test(`[${build.name}] every day cell carries the weekday of its own date`, () => {
+    // An explicit window starts on whatever weekday its first day falls on, so
+    // the grid's first and last week are short and a cell's position in its
+    // week says nothing about its weekday; data-weekday does.
+    const grid = element(page(build.dir), 'github-profile__calendar');
+    const weeks = elementsByClass(grid.inner, 'github-profile__calendar-week');
+    const cells = elementsByClass(grid.inner, 'github-profile__calendar-day');
+    assert.equal(cells.length, 101, 'one short week of three cells and 14 full weeks');
+    for (const cell of cells) {
+      const date = attrValue(cell.openTag, 'data-date');
+      const expected = new Date(`${date}T00:00:00Z`).getUTCDay();
+      assert.equal(attrValue(cell.openTag, 'data-weekday'), String(expected), date);
+    }
+    const first = elementsByClass(weeks[0].inner, 'github-profile__calendar-day');
+    assert.deepEqual(
+      first.map((c) => attrValue(c.openTag, 'data-weekday')),
+      ['4', '5', '6'],
+    );
+  });
+}

@@ -1,50 +1,61 @@
 {{/*
   Builds the JSON request body for a GitHub GraphQL API call.
 
-  Inputs (context dict):
-  - .kind (string)   "snapshot" for the single full-profile query, "years"
-                     for the all-time follow-up query, or "authorship" for
-                     the per-repository default-branch authorship counts
-                     behind the worked-in language scope.
-  - .login (string)  For kinds "snapshot" and "years": GitHub login, passed
-                     as the $login GraphQL variable (never
-                     string-interpolated into the query text, so no escaping
-                     concerns).
-  - .years (slice)   For kind "years": the contributionYears values from the
-                     snapshot response (JSON-decoded numbers). One aliased
-                     contributionsCollection block is emitted per year; each
-                     block spans one calendar year (January 1 through
-                     December 31), which stays inside the API's hard 1-year
-                     limit on the from/to span.
-  - .uid (string)    For kind "authorship": the user's global node ID from
-                     the snapshot, passed as the $uid GraphQL variable. The
-                     history author filter takes a CommitAuthor input object
-                     ({id, emails}) with no login field, so the node ID is
-                     the only way to name the person.
-  - .repos (slice)   For kind "authorship": nameWithOwner strings from the
-                     snapshot's codeContributedTo nodes. Each valid entry
-                     yields one aliased repository() block named r<index>,
-                     where <index> is the entry's position in THIS slice --
-                     an invalid entry is skipped WITHOUT renumbering, so the
-                     caller can always decode an alias back to a repository
-                     by indexing the same slice it passed in. Owner and name
-                     are validated against GitHub's naming rules before
-                     interpolation because, unlike the login above, they are
-                     remote-derived text placed into the query string.
+  Inputs (context dict), by kind:
+  - .kind (string)   One of "snapshot", "yearTotals", "yearLists",
+                     "pullRequests", "pullRequestCommits", "history" or
+                     "codeRepositories".
+  - .login (string)  snapshot, yearTotals, yearLists, pullRequests: the
+                     GitHub login, passed as the $login variable.
+  - .window (dict)   snapshot, yearTotals, yearLists: the
+                     github-profile/window.html dict. The snapshot covers its
+                     from/to; the yearly kinds read its year and to, which end
+                     the current year's block on the build day.
+  - .years (slice)   yearTotals, yearLists: the contribution years of THIS
+                     request, as integers (github-profile/year-chunks.html
+                     validates and groups them).
+  - .from, .to (string) pullRequests: the chain's DateTime bounds.
+  - .after (string)  pullRequests: the page cursor; "" for the first page.
+  - .uid (string)    history: the person's global node id. The history author
+                     filter takes a CommitAuthor input ({id, emails}) with no
+                     login field, so the node id is the only way to name the
+                     person.
+  - .since, .until (string) history, codeRepositories: the GitTimestamp
+                     bounds; .since is "" under history "all", which then
+                     reaches back to the repository's first commit.
+  - .entries (slice) pullRequestCommits, history, codeRepositories: one dict
+                     per aliased block, in order -- "owner" and "name" (and
+                     "number" for a pull request; "after" for a page cursor,
+                     "" on a first page).
 
   Returns: the JSON body string for resources.GetRemote (jsonify handles all
   escaping, including the newlines inside the query text).
 
   Design notes:
   - Every query carries an operation name -- GitHubProfileSnapshot,
-    GitHubProfileYears, GitHubProfileAuthorship -- so each request names
-    its kind wherever it is read: in GitHub's own request logs, and in any
-    transport that answers requests by kind, as this module's test fixture
-    does.
-  - The snapshot is ONE static query regardless of which sections render:
-    the whole query empirically costs 3 rate-limit points, a static shape
-    keeps the response cacheable per user, and section toggles then only
-    affect rendering, never fetching.
+    GitHubProfileYearTotals, GitHubProfileYearLists,
+    GitHubProfilePullRequests, GitHubProfilePullRequestCommits,
+    GitHubProfileHistory, GitHubProfileCodeRepositories -- so each request
+    names its kind wherever it is read: in GitHub's own request logs, and in
+    any transport that answers requests by kind, as this module's test
+    fixture does.
+  - Every value reaches the API as a GraphQL variable, never spliced into the
+    query text, so no remote-derived string can change the query. The one
+    exception is a yearly block's dates, which are integers the module
+    formats itself.
+  - Every query declares exactly the variables it uses: the API rejects a
+    declared variable the query never reads ("Variable $x is declared by
+    anonymous query but not used"), so a first page declares no cursor, and
+    a request under history "all" declares no $since.
+  - The snapshot covers the 12-month window under both histories, because
+    the calendar GRID always shows the last 12 months; under history "all"
+    the yearly kinds carry the all-time numbers. The snapshot is the one
+    request every card makes. Which further requests a card makes depends on
+    what it renders: the pull-request pages, their commit pages and the
+    history pages are sent only when a rendered section (the headline, the
+    rollup, or the language row under language-scope "worked-in") or the
+    Markdown output shows a number they feed, the yearly kinds only under
+    history "all", and the code repositories only for the worked-in row.
   - The snapshot queries the user through TWO aliased user() fields (core
     and byRepo) in the same POST. The four *ContributionsByRepository lists
     are the only place where a REPOSITORY object hangs off a fully non-null
@@ -54,68 +65,52 @@
     enforcement -- cannot be nulled in isolation there: the null propagates
     up to the whole user object. Isolating those lists behind their own
     aliased user field stops the propagation at that alias, so the core
-    block still resolves and the widget renders everything except the
-    per-organization rollup. Everywhere else, repositories and
-    organizations arrive as items of NULLABLE node lists ([Repository],
-    [Organization], [PinnableItem]), where a restricted entry nulls only
-    itself. (Other requested chains are non-null too -- the contribution
-    calendar is one -- but they carry no access-controlled object, so
-    nothing in them can be withheld.) The split is data-equivalent to the
-    single-block query at identical rate-limit cost (verified empirically).
-  - repositoriesContributedTo is requested TWICE, under different
-    contributionTypes, because two sections want different questions
-    answered. The unaliased block answers "which repositories has this
-    person worked in", so it keeps all four contribution types and feeds the
-    contributed list and the external-footprint counts. The codeContributedTo
-    alias answers "which repositories has this person written CODE in", so it
-    narrows to COMMIT and PULL_REQUEST and carries the language byte counts
-    plus each default branch's total commit count (the authorship ratio's
-    denominator). Filing an issue enrolls a repository in the first and not in
-    the second, which is the whole point: a language chart built from the
-    first attributes a 22 MB codebase to someone whose only contribution to
-    it was one issue. Measured against the live API, the split itself costs
-    nothing -- the languages sub-selection MOVED between two connections of
-    the same width rather than being duplicated -- and the snapshot costs 3
-    rate-limit points at nodeCount 2432, one point of which is the
-    default-branch history sub-selection nested under the 100-node
-    codeContributedTo connection.
-  - contributionsCollection is called without from/to in the snapshot, which
-    yields the rolling ~1-year window ending now -- the same window GitHub's
-    own profile page shows.
-  - The four *ContributionsByRepository lists cap at maxRepositories: 100
-    (the API's hard ceiling); for extremely prolific accounts the
-    per-organization rollup therefore covers the top 100 repositories per
-    contribution type within the window. Each list's owner block carries
-    avatarUrl(size: 64) for the rollup's avatar images -- a scalar on the
-    already-selected owner node, so it adds no connection and leaves the
-    API's node-count cost formula unchanged.
-  - The all-time totals cannot be part of the snapshot because the year list
-    is only known from the snapshot's contributionYears; the "years" kind
-    exists for that second, opt-in (history="all") round trip.
-  - The "authorship" kind exists for the same reason: which repositories to
-    ask about is only known from the snapshot's codeContributedTo list. It
-    is issued only under language-scope="worked-in", and it carries the
-    NUMERATOR of the per-repository authorship ratio (the person's own
-    default-branch commits, via history(author: {id})); the DENOMINATOR
-    (the branch's total commit count) travels in the snapshot itself, under
-    each codeContributedTo node's defaultBranchRef. Measured cost: 1
-    rate-limit point at nodeCount 3 for 3 repositories; the node count
-    scales linearly with the repository count, and the API's cost formula
-    (one history connection per aliased block, summed and divided by 100)
-    keeps even the 100-repository ceiling at 1 point.
+    block still resolves and the widget renders everything except what the
+    lists feed. Everywhere else, repositories and organizations arrive as
+    items of NULLABLE node lists ([Repository], [Organization],
+    [PinnableItem]), where a restricted entry nulls only itself. The yearly
+    lists sit in a request of their own for the same reason.
+  - The by-repository lists carry each repository's details through one
+    fragment (RepoFields: name, description, URL, stars, primary language,
+    owner with its avatar), because they are the source of the contributed
+    list, the external footprint and the rollup alike. They carry NO
+    language byte counts and no history count: with those the lists alone
+    took close to ten seconds for seven years, and a request that also
+    carried the yearly calendars timed out at GitHub's gateway, so the
+    worked-in language row fetches them separately (codeRepositories), and
+    only when it renders.
+  - The four lists cap at maxRepositories: 100 (the API's hard ceiling), per
+    period or per year.
+  - contributionDays carries weekday: an explicit window starts on whatever
+    weekday the window's first day falls on, so the first and last week of
+    the grid are short, and a site laying each week out as a seven-row
+    column places a cell by its weekday rather than by its position.
+  - The pull-request pages select, per pull request opened in the window,
+    its merged flag, its repository and owner, and the primary author of each
+    of its first 100 commits -- one rate-limit point per page of 100 pull
+    requests. A pull request with more than 100 commits continues through
+    pullRequestCommits, addressed by owner, name and number.
+  - The history pages walk each repository's default branch for the
+    person's own commits (author: {id}) and select, per commit, up to five
+    associated pull requests with their authors: a commit tied to one of the
+    person's own pull requests is already counted there. Ten repositories per
+    request keep one request well inside GitHub's 10-second server limit
+    (22 repositories in one request were measured at 8.5 seconds).
 */}}
 
 {{- $kind := .kind -}}
-{{- $login := .login -}}
-{{- $years := .years | default (slice) -}}
-{{- $uid := .uid | default "" -}}
-{{- $repos := .repos | default (slice) -}}
-
 {{- $query := "" -}}
-{{- $variables := dict "login" $login -}}
+{{- $variables := dict -}}
+
+{{/* The repository details every by-repository list carries. */}}
+{{- $repoFields := `fragment RepoFields on Repository { nameWithOwner description url stargazerCount primaryLanguage { name } owner { login __typename avatarUrl(size: 64) } }` -}}
+{{- $lists := `commitContributionsByRepository(maxRepositories: 100) { repository { ...RepoFields } contributions(first: 1) { totalCount } }
+      issueContributionsByRepository(maxRepositories: 100) { repository { ...RepoFields } contributions(first: 1) { totalCount } }
+      pullRequestContributionsByRepository(maxRepositories: 100) { repository { ...RepoFields } contributions(first: 1) { totalCount } }
+      pullRequestReviewContributionsByRepository(maxRepositories: 100) { repository { ...RepoFields } contributions(first: 1) { totalCount } }` -}}
 
 {{- if eq $kind "snapshot" -}}
-{{- $query = `query GitHubProfileSnapshot($login: String!) {
+{{- $query = printf `query GitHubProfileSnapshot($login: String!, $from: DateTime!, $to: DateTime!) {
   core: user(login: $login) {
     login
     id
@@ -156,106 +151,104 @@
         languages(first: 10, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name } } }
       }
     }
-    contributionsCollection {
-      totalCommitContributions
+    contributionsCollection(from: $from, to: $to) {
       totalIssueContributions
       totalPullRequestContributions
       totalPullRequestReviewContributions
-      totalRepositoryContributions
       restrictedContributionsCount
       contributionYears
-      startedAt
-      endedAt
       contributionCalendar {
         totalContributions
-        weeks { firstDay contributionDays { date contributionCount contributionLevel weekday } }
-      }
-    }
-    repositoriesContributedTo(first: 100, includeUserRepositories: false, contributionTypes: [COMMIT, ISSUE, PULL_REQUEST, PULL_REQUEST_REVIEW]) {
-      totalCount
-      nodes {
-        nameWithOwner
-        description
-        url
-        stargazerCount
-        forkCount
-        primaryLanguage { name }
-        owner { login __typename }
-      }
-    }
-    codeContributedTo: repositoriesContributedTo(first: 100, includeUserRepositories: false, contributionTypes: [COMMIT, PULL_REQUEST]) {
-      nodes {
-        nameWithOwner
-        languages(first: 10, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name } } }
-        defaultBranchRef { target { ... on Commit { all: history(first: 1) { totalCount } } } }
+        weeks { contributionDays { date weekday contributionCount contributionLevel } }
       }
     }
   }
   byRepo: user(login: $login) {
-    contributionsCollection {
-      commitContributionsByRepository(maxRepositories: 100) {
-        repository { nameWithOwner owner { login __typename avatarUrl(size: 64) } }
-        contributions(first: 1) { totalCount }
-      }
-      issueContributionsByRepository(maxRepositories: 100) {
-        repository { nameWithOwner owner { login __typename avatarUrl(size: 64) } }
-        contributions(first: 1) { totalCount }
-      }
-      pullRequestContributionsByRepository(maxRepositories: 100) {
-        repository { nameWithOwner owner { login __typename avatarUrl(size: 64) } }
-        contributions(first: 1) { totalCount }
-      }
-      pullRequestReviewContributionsByRepository(maxRepositories: 100) {
-        repository { nameWithOwner owner { login __typename avatarUrl(size: 64) } }
-        contributions(first: 1) { totalCount }
-      }
+    contributionsCollection(from: $from, to: $to) {
+      %s
     }
   }
-}` -}}
-{{- else if eq $kind "authorship" -}}
-{{/* kind "authorship": one aliased repository() block per codeContributedTo
-     entry, asking for the person's own commit count on the default branch
-     (the ratio's numerator). The alias index is the entry's position in the
-     caller's .repos slice, and a rejected entry is skipped WITHOUT
-     renumbering, so the caller decodes aliases by indexing that same slice.
+}
+%s` $lists $repoFields -}}
+{{- $variables = dict "login" .login "from" .window.from "to" .window.to -}}
 
-     Owner and repository names are remote-derived text interpolated into the
-     query string, so both are validated against GitHub's naming rules first:
-     owners follow the login shape (alphanumerics and inner hyphens, at most
-     39 characters) and repository names allow alphanumerics, hyphens,
-     underscores and periods, at most 100 characters. The validated character
-     sets contain nothing GraphQL string syntax treats specially. */}}
+{{- else if in (slice "yearTotals" "yearLists") $kind -}}
+{{/* One aliased block per contribution year. A past year spans January 1
+     through December 31, which stays inside the API's one-year limit on a
+     from/to span. The current year ends on the build day instead: a block
+     ending on December 31 returns zero-count cells for the days still ahead,
+     and its unchanging body would be served from the cache for a year. */}}
 {{- $blocks := slice -}}
-{{- range $i, $repo := $repos -}}
-  {{- $parts := split (printf "%v" $repo) "/" -}}
-  {{- if eq (len $parts) 2 -}}
-    {{- $owner := index $parts 0 -}}
-    {{- $name := index $parts 1 -}}
-    {{- if and (findRE `^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$` $owner) (findRE `^[A-Za-z0-9._-]{1,100}$` $name) -}}
-      {{- $blocks = $blocks | append (printf `r%d: repository(owner: "%s", name: "%s") { defaultBranchRef { target { ... on Commit { mine: history(first: 1, author: {id: $uid}) { totalCount } } } } }` $i $owner $name) -}}
-    {{- end -}}
+{{- range $y := .years -}}
+  {{- $to := printf "%d-12-31T23:59:59Z" $y -}}
+  {{- if eq $y $.window.year -}}
+    {{- $to = $.window.to -}}
   {{- end -}}
+  {{- $selection := `totalIssueContributions totalPullRequestContributions totalPullRequestReviewContributions restrictedContributionsCount contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }` -}}
+  {{- if eq $kind "yearLists" -}}
+    {{- $selection = $lists -}}
+  {{- end -}}
+  {{- $blocks = $blocks | append (printf `y%d: contributionsCollection(from: "%d-01-01T00:00:00Z", to: "%s") { %s }` $y $y $to $selection) -}}
 {{- end -}}
-{{- $query = printf "query GitHubProfileAuthorship($uid: ID!) { %s }" (delimit $blocks " ") -}}
-{{- $variables = dict "uid" $uid -}}
+{{- if eq $kind "yearTotals" -}}
+  {{- $query = printf "query GitHubProfileYearTotals($login: String!) { user(login: $login) { %s } }" (delimit $blocks " ") -}}
 {{- else -}}
-{{/* kind "years": one aliased per-calendar-year block per contributionYears
-     entry, count fields only. JSON-decoded numbers arrive as floats, so each
-     year is cast to int before formatting; the cast is try-wrapped so a
-     malformed remote value skips its block instead of failing the build. */}}
+  {{- $query = printf "query GitHubProfileYearLists($login: String!) { user(login: $login) { %s } }\n%s" (delimit $blocks " ") $repoFields -}}
+{{- end -}}
+{{- $variables = dict "login" .login -}}
+
+{{- else if eq $kind "pullRequests" -}}
+{{- $declare := `$login: String!, $from: DateTime!, $to: DateTime!` -}}
+{{- $page := `first: 100` -}}
+{{- $variables = dict "login" .login "from" .from "to" .to -}}
+{{- with .after -}}
+  {{- $declare = printf `%s, $after: String!` $declare -}}
+  {{- $page = `first: 100, after: $after` -}}
+  {{- $variables = merge $variables (dict "after" .) -}}
+{{- end -}}
+{{- $query = printf `query GitHubProfilePullRequests(%s) { user(login: $login) { contributionsCollection(from: $from, to: $to) { pullRequestContributions(%s) { totalCount pageInfo { hasNextPage endCursor } nodes { pullRequest { number merged repository { nameWithOwner owner { login __typename } } commits(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { commit { author { user { login } } } } } } } } } } }` $declare $page -}}
+
+{{- else -}}
+{{/* The aliased kinds: one block per entry, alias index = the entry's
+     position in .entries, so the caller decodes an alias back to its entry
+     by indexing the slice it passed in. */}}
+{{- $declare := slice -}}
 {{- $blocks := slice -}}
-{{- range $years -}}
-  {{- $y := 0 -}}
-  {{- with try (int .) -}}
-    {{- with .Value -}}
-      {{- $y = . -}}
-    {{- end -}}
+{{- if eq $kind "history" -}}
+  {{- $declare = $declare | append `$uid: ID!` -}}
+  {{- $variables = merge $variables (dict "uid" .uid) -}}
+{{- end -}}
+{{- $dates := `until: $until` -}}
+{{- with .since -}}
+  {{- $declare = $declare | append `$since: GitTimestamp!` -}}
+  {{- $variables = merge $variables (dict "since" .) -}}
+  {{- $dates = `since: $since, until: $until` -}}
+{{- end -}}
+{{- if ne $kind "pullRequestCommits" -}}
+  {{- $declare = $declare | append `$until: GitTimestamp!` -}}
+  {{- $variables = merge $variables (dict "until" .until) -}}
+{{- end -}}
+{{- range $i, $e := .entries -}}
+  {{- $declare = $declare | append (printf `$o%d: String!, $n%d: String!` $i $i) -}}
+  {{- $variables = merge $variables (dict (printf "o%d" $i) $e.owner (printf "n%d" $i) $e.name) -}}
+  {{- $after := "" -}}
+  {{- with $e.after -}}
+    {{- $declare = $declare | append (printf `$a%d: String!` $i) -}}
+    {{- $variables = merge $variables (dict (printf "a%d" $i) .) -}}
+    {{- $after = printf `, after: $a%d` $i -}}
   {{- end -}}
-  {{- if and (ge $y 2005) (le $y 2100) -}}
-    {{- $blocks = $blocks | append (printf `y%d: contributionsCollection(from: "%d-01-01T00:00:00Z", to: "%d-12-31T23:59:59Z") { totalCommitContributions totalIssueContributions totalPullRequestContributions totalPullRequestReviewContributions totalRepositoryContributions restrictedContributionsCount }` $y $y $y) -}}
+  {{- if eq $kind "pullRequestCommits" -}}
+    {{- $declare = $declare | append (printf `$num%d: Int!` $i) -}}
+    {{- $variables = merge $variables (dict (printf "num%d" $i) (int $e.number)) -}}
+    {{- $blocks = $blocks | append (printf `p%d: repository(owner: $o%d, name: $n%d) { pullRequest(number: $num%d) { commits(first: 100%s) { pageInfo { hasNextPage endCursor } nodes { commit { author { user { login } } } } } } }` $i $i $i $i $after) -}}
+  {{- else if eq $kind "history" -}}
+    {{- $blocks = $blocks | append (printf `r%d: repository(owner: $o%d, name: $n%d) { defaultBranchRef { target { ... on Commit { history(first: 100%s, author: {id: $uid}, %s) { totalCount pageInfo { hasNextPage endCursor } nodes { associatedPullRequests(first: 5) { totalCount nodes { author { login } } } } } } } } }` $i $i $i $after $dates) -}}
+  {{- else -}}
+    {{- $blocks = $blocks | append (printf `c%d: repository(owner: $o%d, name: $n%d) { languages(first: 10, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name } } } defaultBranchRef { target { ... on Commit { denominator: history(first: 1, %s) { totalCount } } } } }` $i $i $i $dates) -}}
   {{- end -}}
 {{- end -}}
-{{- $query = printf "query GitHubProfileYears($login: String!) { user(login: $login) { %s } }" (delimit $blocks " ") -}}
+{{- $name := dict "pullRequestCommits" "GitHubProfilePullRequestCommits" "history" "GitHubProfileHistory" "codeRepositories" "GitHubProfileCodeRepositories" -}}
+{{- $query = printf "query %s(%s) { %s }" (index $name $kind) (delimit $declare ", ") (delimit $blocks " ") -}}
 {{- end -}}
 
 {{- return (jsonify (dict "query" $query "variables" $variables)) -}}

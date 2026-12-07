@@ -1,54 +1,38 @@
 {{/*
-  Fetches a person's GitHub profile snapshot via the GraphQL API with
-  retry-and-classify resilience in front of graceful degradation. When the
-  fetch cannot run or fails, the partial returns a dict with `apiOk: false`
-  and the renderer degrades to the identity chip.
+  Fetches everything a github-profile card shows from the GitHub GraphQL API,
+  with retry-and-classify resilience in front of graceful degradation. When
+  the snapshot cannot be fetched, the partial returns `apiOk: false` and the
+  renderer degrades to the identity chip; when a later request fails, the
+  numbers that depend on it are omitted and nothing stands in for them.
 
-  Endpoints (in order; every later endpoint is skipped when a prerequisite
-  failed):
-  1. GraphQL snapshot -- ONE POST carrying two aliased user() blocks: "core"
-     (identity, socials, organizations, pinned items, owned repositories
-     with language bytes, the rolling-year contribution counts and calendar,
-     and repositoriesContributedTo) and "byRepo" (the four per-repository
-     contribution lists, isolated because they reach a repository object
-     through a fully non-null path, which would otherwise propagate an
-     organization-policy rejection into a null user -- see
-     build-query.html). This is the only request the default configuration
-     makes.
-  2. GraphQL year blocks -- only when history="all": a second POST with one
-     aliased calendar-year contributionsCollection block per contributionYears
-     entry (the year list is only known from the snapshot, which is why this
-     cannot be folded into request 1).
-  3. REST Search -- only when mergedPrs=true: GET /search/issues reading
-     total_count only, for the lifetime merged-PR count. Lives in the Search
-     API's own stricter 30-requests/minute bucket and degrades independently.
-  4. GraphQL authorship counts -- only when languageScope="worked-in" and the
-     snapshot's codeContributedTo list is non-empty: a POST with one aliased
-     repository() block per contributed repository, asking for the person's
-     own default-branch commit count (the authorship ratio's numerator; the
-     denominator travels in the snapshot). The repository list is only known
-     from the snapshot, which is why this cannot be folded into request 1.
-     Degrades independently: derive-languages.html then weights the
-     contributed repositories by the snapshot's contribution-window commit
-     counts instead, so a failure here never publishes an unweighted row.
+  Requests, in order (each later group is skipped when a prerequisite failed):
+  1. The snapshot -- ONE POST carrying two aliased user() blocks over the
+     12-month window ending on the build day: "core" (identity, socials,
+     organizations, pinned items, owned repositories with language bytes,
+     the window's totals, contribution years and calendar) and "byRepo" (the
+     window's four by-repository lists, isolated because a repository the
+     token may not read would otherwise null the whole user -- see
+     build-query.html). A card that shows no commit-derived number sends
+     nothing else under history "year".
+  2. The yearly blocks -- only under history "all" (fetch-years.html): the
+     totals and calendars, then the by-repository lists, of every
+     contribution year. When one of them fails, the card falls back to the
+     12-month numbers of the snapshot and says so.
+  3. The work requests -- only when a rendered section or the Markdown output
+     shows a number they feed (.needsWork): the pull requests the person
+     opened in the period with their own commits (fetch-pull-requests.html),
+     then their default-branch commits outside those pull requests
+     (fetch-history.html). Under history "all" they cover every contribution
+     year, and under the fallback the 12-month window. After the first work
+     request that fails, no further work request is sent.
+  4. The worked-in languages -- only under language-scope "worked-in", and
+     only when the commit counts are complete (fetch-languages.html).
 
-  Retry machinery: every endpoint runs through github-profile/fetch-retry.html,
-  the module's one retry loop (identical to the sibling shortcodes/github-repo
-  module's): 5 attempts, a 120s wall-clock budget per endpoint, per-attempt
-  cache keys, early-break on provably-useless error classes, and a host-down
-  circuit breaker shared by every call site in the build. The loop returns
-  the last attempt's result and never warns; this partial warns, because only
-  it knows what a failure omits from the card.
-
-  GraphQL-specific correctness: the GraphQL endpoint reports failures as
-  HTTP 200 with a {data, errors} envelope, and an unknown login arrives as a
-  null data.core (not a 404). The retry loop therefore only handles
-  TRANSPORT-level failures; after it succeeds, the envelope is inspected
-  exactly once through github-profile/graphql-envelope.html -- an
-  envelope-level failure is an authoritative API answer that a retry within
-  the same build cannot change, so it is classified and degraded without
-  re-entering the loop. A resolved core block with a null byRepo block
-  renders everything except the per-organization rollup.
+  Every request runs through github-profile/fetch-retry.html, the module's one
+  retry loop, and every cache key carries the build day
+  (github-profile/build-day.html), so a cached response refreshes once per
+  UTC day. Every request's body derives from the build day, the login and the
+  responses before it, so a rebuild on the same day sends identical bodies.
 
   Because GraphQL has no anonymous tier, a missing HUGO_GITHUB_TOKEN means
   no request is attempted at all: one build-deduplicated warning, immediate
@@ -57,48 +41,56 @@
   Context expectations:
   - .user (string)       GitHub login to fetch.
   - .history (string)    "year" or "all".
-  - .mergedPrs (bool)    Whether to fetch the lifetime merged-PR count.
+  - .needsWork (bool)    Whether a rendered section or the Markdown output
+                         shows a number the work requests feed.
   - .languageScope (string) "owned" or "worked-in". Optional; only
-                         "worked-in" triggers the authorship request.
+                         "worked-in" sends the worked-in language request.
   - .position (text.Position) Shortcode call position (used in warnings).
 
   Returns (dict):
-  - .apiOk (bool)          Whether the snapshot resolved to a user object.
+  - .apiOk (bool)        Whether the snapshot resolved to a user object.
   - .degradedReason (string) "" on success; otherwise "no-token",
-                           "host-down", or the failing errorClass
-                           ("not-found", "auth", "primary-rate-limit",
-                           "graphql", "network", ...).
-  - .user (map or nil)     When apiOk: the decoded data.core object with the
-                           byRepo lists grafted into contributionsCollection.
-  - .yearTotals (map or nil) The decoded data.user of the year-blocks query
-                           (keys y2019, y2020, ...); nil when history="year"
-                           or when that request degraded.
-  - .mergedPrCount (int)   Lifetime merged-PR total_count; -1 when not
-                           requested or degraded.
-  - .authorshipOk (bool)   Whether the authorship request resolved at least
-                           one repository. false when not requested or
-                           degraded.
-  - .authorship (map)      When authorshipOk: nameWithOwner -> the person's
-                           own default-branch commit count, one entry per
-                           contributed repository that resolved. A
-                           repository the response nulled is absent, and
-                           derive-languages.html falls back per repository.
+                         "host-down", or the failing errorClass
+                         ("not-found", "auth", "primary-rate-limit",
+                         "graphql", "network", ...).
+  - .user (map or nil)   When apiOk: the decoded data.core object with the
+                         byRepo lists grafted into contributionsCollection.
+  - .window (dict)       The github-profile/window.html dict.
+  - .yearTotals, .yearLists (map) y<YEAR> -> the decoded yearly blocks; empty
+                         when not fetched.
+  - .yearsOk (bool)      true under history "year"; under "all", whether every
+                         yearly request resolved (false selects the 12-month
+                         fallback).
+  - .work (dict)         "requested" (the work requests were sent), "failed"
+                         (one failed after its retries; nothing was sent after
+                         it), "listsOk" (the commit lists naming the
+                         repositories to walk resolved), "prsOk" (every
+                         pull-request page resolved),
+                         "prs" (the pull-request records), "pushes"
+                         (repository -> default-branch commits outside the
+                         person's pull requests), "prCommitFailedRepos" and
+                         "historyFailedRepos" (repositories GitHub withheld
+                         inside an answered request).
+  - .code (dict)         "requested", "ok", "repos" (fetch-languages.html).
 */}}
 
 {{- $user := .user -}}
 {{- $history := .history -}}
-{{- $wantMergedPrs := .mergedPrs -}}
-{{- $languageScope := .languageScope | default "" -}}
 {{- $position := .position -}}
+{{- $languageScope := .languageScope | default "" -}}
 
+{{- $day := partial "github-profile/build-day.html" "" -}}
+{{- $window := partial "github-profile/window.html" (dict "day" $day "history" $history) -}}
 {{- $result := dict
   "apiOk" false
   "degradedReason" ""
   "user" nil
-  "yearTotals" nil
-  "mergedPrCount" -1
-  "authorshipOk" false
-  "authorship" (dict)
+  "window" $window
+  "yearTotals" (dict)
+  "yearLists" (dict)
+  "yearsOk" true
+  "work" (dict "requested" false "failed" false "listsOk" true "prsOk" false "prs" (slice) "pushes" (dict) "prCommitFailedRepos" (slice) "historyFailedRepos" (slice))
+  "code" (dict "requested" false "ok" false "repos" (dict))
 -}}
 
 {{/* Resolve the token once. Hugo's default security policy only exposes
@@ -122,227 +114,153 @@
      otherwise keep serving from cache after the operator fixes the token.
      Varying the key by a short token digest makes a token change take
      effect on the next build. */}}
-{{- $tokenFp := substr (md5 $token) 0 8 -}}
+{{- $req := dict "user" $user "day" $day "token" $token "tokenFp" (substr (md5 $token) 0 8) -}}
+{{- $byRepoWithheld := false -}}
 
-{{- $graphqlUrl := "https://api.github.com/graphql" -}}
-
-{{/* ---------- Endpoint 1 of up to 4: GraphQL snapshot ---------- */}}
-{{- $snapBody := partial "github-profile/build-query.html" (dict "kind" "snapshot" "login" $user) -}}
-{{- $snap := partial "github-profile/fetch-retry.html" (dict
+{{/* ---------- 1. The snapshot ---------- */}}
+{{- $snap := partial "github-profile/graphql-request.html" (merge $req (dict
   "kind" "snapshot"
-  "url" $graphqlUrl
-  "method" "post"
-  "body" $snapBody
-  "user" $user
-  "token" $token
-  "tokenFp" $tokenFp
-) -}}
-{{- $snapResult := $snap.result -}}
-
-{{- if $snapResult.ok -}}
-  {{/* Transport succeeded; now inspect the GraphQL envelope exactly once.
-       A null data.core with errors[] is the API's authoritative failure
+  "body" (partial "github-profile/build-query.html" (dict "kind" "snapshot" "login" $user "window" $window))
+)) -}}
+{{- if $snap.ok -}}
+  {{/* A null data.core with errors[] is the API's authoritative failure
        answer (unknown login, insufficient scopes, GraphQL-level rate
        limit); a resolved core block renders. The byRepo block is grafted
        into core's contributionsCollection when it resolved; when an
-       organization policy nulled it, the widget renders without the
-       per-organization rollup and warns once. */}}
-  {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $snapResult) -}}
-  {{- $gqlErrors := $env.errors -}}
-  {{- $gqlUser := "" -}}
-  {{- $hasUser := false -}}
-  {{- $byRepoCC := "" -}}
-  {{- $hasByRepo := false -}}
-  {{- with index $env.data "core" -}}
-    {{- $gqlUser = . -}}
-    {{- $hasUser = true -}}
+       organization policy nulled it, the widget renders without what the
+       lists feed and warns once. */}}
+  {{- $gqlUser := index $snap.data "core" -}}
+  {{- $byRepoWithheld = true -}}
+  {{- $byRepoCC := false -}}
+  {{- with index $snap.data "byRepo" -}}
+    {{- $byRepoCC = index . "contributionsCollection" -}}
   {{- end -}}
-  {{- with index $env.data "byRepo" -}}
-    {{- with index . "contributionsCollection" -}}
-      {{- $byRepoCC = . -}}
-      {{- $hasByRepo = true -}}
-    {{- end -}}
-  {{- end -}}
-  {{- if $hasUser -}}
-    {{- if $hasByRepo -}}
-      {{- $coreCC := dict -}}
-      {{- with index $gqlUser "contributionsCollection" -}}
-        {{- $coreCC = . -}}
-      {{- end -}}
+  {{- if reflect.IsMap $gqlUser -}}
+    {{- if reflect.IsMap $byRepoCC -}}
+      {{- $coreCC := index $gqlUser "contributionsCollection" | default (dict) -}}
       {{- range $listKey := slice "commitContributionsByRepository" "issueContributionsByRepository" "pullRequestContributionsByRepository" "pullRequestReviewContributionsByRepository" -}}
         {{- with index $byRepoCC $listKey -}}
           {{- $coreCC = merge $coreCC (dict $listKey .) -}}
         {{- end -}}
       {{- end -}}
       {{- $gqlUser = merge $gqlUser (dict "contributionsCollection" $coreCC) -}}
-      {{- if gt (len $gqlErrors) 0 -}}
-        {{- warnf "[github-profile] GitHub GraphQL returned partial data for user %q (%d error(s); first message: %q). Rendering the fields that resolved. See %s" $user (len $gqlErrors) (printf "%v" (index (index $gqlErrors 0) "message")) $position -}}
+      {{- $byRepoWithheld = false -}}
+      {{- if gt (len $snap.errors) 0 -}}
+        {{- warnf "[github-profile] GitHub GraphQL returned partial data for user %q (%d error(s); first message: %q). Rendering the fields that resolved. See %s" $user (len $snap.errors) $snap.message $position -}}
       {{- end -}}
-    {{- else -}}
-      {{- $byRepoMessage := $env.message | default "no error detail" -}}
-      {{- warnf "[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user %q (typically an organization policy restricting the token; message: %q). Rendering without the per-organization rollup. See %s" $user $byRepoMessage $position -}}
     {{- end -}}
     {{- $result = merge $result (dict "apiOk" true "user" $gqlUser) -}}
   {{- else -}}
-    {{- $gqlMessage := $env.message | default "GraphQL envelope carried no user data" -}}
-    {{- warnf "[github-profile] GitHub GraphQL rejected the profile query for user %q (errorClass=%s, message=%q). Rendering the identity chip. See %s" $user $env.errorClass $gqlMessage $position -}}
-    {{- $result = merge $result (dict "degradedReason" $env.errorClass) -}}
+    {{- warnf "[github-profile] GitHub GraphQL rejected the profile query for user %q (errorClass=%s, message=%q). Rendering the identity chip. See %s" $user $snap.errorClass ($snap.message | default "GraphQL envelope carried no user data") $position -}}
+    {{- $result = merge $result (dict "degradedReason" $snap.errorClass) -}}
   {{- end -}}
-{{- else if $snap.hostDownSkipped -}}
+{{- else if $snap.hostDown -}}
   {{- warnf "[github-profile] Skipping the GitHub API fetch for user %q: api.github.com was marked unreachable earlier in this build. Rendering the identity chip. See %s" $user $position -}}
   {{- $result = merge $result (dict "degradedReason" "host-down") -}}
 {{- else -}}
   {{- $guidanceHint := "see warning context for guidance" -}}
-  {{- with $snapResult.waitHintSeconds -}}
+  {{- with $snap.waitHintSeconds -}}
     {{- $guidanceHint = printf "wait %d seconds and rebuild" . -}}
   {{- end -}}
-  {{- warnf "[github-profile] Failed to fetch the profile of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Hint: %s. See %s" $user $snap.attemptsUsed $snapResult.errorClass $snapResult.statusCode $snapResult.errorMessage $guidanceHint $position -}}
-  {{- $result = merge $result (dict "degradedReason" $snapResult.errorClass) -}}
+  {{- warnf "[github-profile] Failed to fetch the profile of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Hint: %s. See %s" $user $snap.attempts $snap.errorClass $snap.statusCode $snap.message $guidanceHint $position -}}
+  {{- $result = merge $result (dict "degradedReason" $snap.errorClass) -}}
 {{- end -}}
 
-{{/* ---------- Endpoint 2: calendar-year blocks (history=all only) ---------- */}}
-{{- if and (eq $history "all") $result.apiOk -}}
+{{- if $result.apiOk -}}
+  {{- $core := $result.user -}}
+  {{- $apiLogin := printf "%v" (or (index $core "login") $user) -}}
+  {{- $cc := index $core "contributionsCollection" | default (dict) -}}
+  {{- $work := merge $req (dict "login" $user "apiLogin" $apiLogin "position" $position) -}}
+
+  {{/* ---------- 2. The yearly blocks (history "all") ---------- */}}
   {{- $years := slice -}}
-  {{- with index $result.user "contributionsCollection" -}}
-    {{- with index . "contributionYears" -}}
-      {{- $years = . -}}
-    {{- end -}}
+  {{- if eq $history "all" -}}
+    {{- $y := partial "github-profile/fetch-years.html" (merge $work (dict "window" $window "years" (index $cc "contributionYears"))) -}}
+    {{- $years = $y.years -}}
+    {{- $result = merge $result (dict "yearsOk" $y.ok "yearTotals" $y.totals "yearLists" $y.lists) -}}
   {{- end -}}
-  {{- if gt (len $years) 0 -}}
-    {{- $yearsBody := partial "github-profile/build-query.html" (dict "kind" "years" "login" $user "years" $years) -}}
-    {{- $yearsFetch := partial "github-profile/fetch-retry.html" (dict
-      "kind" "years"
-      "url" $graphqlUrl
-      "method" "post"
-      "body" $yearsBody
-      "user" $user
-      "token" $token
-      "tokenFp" $tokenFp
-    ) -}}
-    {{- $yearsResult := $yearsFetch.result -}}
-    {{- if $yearsResult.ok -}}
-      {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $yearsResult) -}}
-      {{- with index $env.data "user" -}}
-        {{- $result = merge $result (dict "yearTotals" .) -}}
-      {{- end -}}
-      {{- if not $result.yearTotals -}}
-        {{- warnf "[github-profile] The all-time history query for user %q returned no data; falling back to the rolling-year totals. See %s" $user $position -}}
-      {{- end -}}
-    {{- else if $yearsFetch.hostDownSkipped -}}
-      {{- warnf "[github-profile] Skipping the all-time history fetch for user %q: api.github.com was marked unreachable earlier in this build. Falling back to the rolling-year totals. See %s" $user $position -}}
-    {{- else -}}
-      {{- warnf "[github-profile] Failed to fetch the all-time history of user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Falling back to the rolling-year totals. See %s" $user $yearsFetch.attemptsUsed $yearsResult.errorClass $yearsResult.statusCode $yearsResult.errorMessage $position -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
+  {{- $allTime := and (eq $history "all") $result.yearsOk -}}
 
-{{/* ---------- Endpoint 3: lifetime merged-PR count (mergedPrs=true only) ---------- */}}
-{{- if and $wantMergedPrs $result.apiOk -}}
-  {{/* GitHub logins are restricted to alphanumerics and hyphens, so the
-       login needs no URL escaping; the + separators encode the spaces
-       between search qualifiers. total_count is authoritative even beyond
-       the Search API's 1,000-item retrieval cap, and it is the only field
-       read. */}}
-  {{- $searchUrl := printf "https://api.github.com/search/issues?q=author%%3A%s+is%%3Apr+is%%3Amerged&per_page=1" $user -}}
-  {{- $search := partial "github-profile/fetch-retry.html" (dict
-    "kind" "merged-prs"
-    "url" $searchUrl
-    "method" "GET"
-    "user" $user
-    "token" $token
-    "tokenFp" $tokenFp
-  ) -}}
-  {{- $searchResult := $search.result -}}
-  {{- if $searchResult.ok -}}
-    {{/* The count is remote-derived, so the cast is try-wrapped and a bad
-         value degrades to the metric being hidden instead of failing the
-         build. */}}
-    {{- with index $searchResult.value "total_count" -}}
-      {{- with try (int .) -}}
-        {{- with .Value -}}
-          {{- $result = merge $result (dict "mergedPrCount" .) -}}
+  {{/* The snapshot's by-repository lists feed every number over the
+       12-month window that the totals do not: the rollup, the external
+       footprint, the contributed list, and the repositories whose default
+       branches hold the person's commits outside their pull requests. When
+       an organization policy withheld them, those numbers are omitted --
+       the commit count would otherwise silently drop every such commit --
+       unless the yearly lists of history "all" stand in for them. */}}
+  {{- $listsOk := or $allTime (not $byRepoWithheld) -}}
+  {{- if not $listsOk -}}
+    {{- warnf "[github-profile] GitHub GraphQL withheld the per-repository contribution lists for user %q (typically an organization policy restricting the token; message: %q). Rendering without the per-organization rollup, the external repositories and organizations, the contributed list, the commit counts, the activity score and the worked-in language row. See %s" $user ($snap.message | default "no error detail") $position -}}
+  {{- end -}}
+
+  {{/* ---------- 3. The work requests ---------- */}}
+  {{- if .needsWork -}}
+    {{/* The periods and the repositories: every contribution year and the
+         repositories of every year's commit list under history "all"; the
+         12-month window and the snapshot's commit list otherwise, the
+         fallback included. */}}
+    {{- $chains := slice (dict "from" $window.from "to" $window.to "label" "last 12 months") -}}
+    {{- $commitLists := slice (dict "list" (index $cc "commitContributionsByRepository")) -}}
+    {{- $since := $window.from -}}
+    {{- if $allTime -}}
+      {{- $chains = slice -}}
+      {{- $commitLists = slice -}}
+      {{- $since = "" -}}
+      {{- range $years -}}
+        {{- $to := printf "%d-12-31T23:59:59Z" . -}}
+        {{- if eq . $window.year -}}
+          {{- $to = $window.to -}}
         {{- end -}}
+        {{- $chains = $chains | append (dict "from" (printf "%d-01-01T00:00:00Z" .) "to" $to "label" (printf "year %d" .)) -}}
+        {{- $commitLists = $commitLists | append (dict "list" (index (index $result.yearLists (printf "y%d" .)) "commitContributionsByRepository")) -}}
       {{- end -}}
     {{- end -}}
-  {{- else if $search.hostDownSkipped -}}
-    {{- warnf "[github-profile] Skipping the merged-PR count fetch for user %q: api.github.com was marked unreachable earlier in this build. Hiding that metric. See %s" $user $position -}}
-  {{- else -}}
-    {{- warnf "[github-profile] Failed to fetch the merged-PR count for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Hiding that metric; note the Search API has its own 30-requests/minute limit. See %s" $user $search.attemptsUsed $searchResult.errorClass $searchResult.statusCode $searchResult.errorMessage $position -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* ---------- Endpoint 4: default-branch authorship counts (languageScope=worked-in only) ---------- */}}
-{{- if and (eq $languageScope "worked-in") $result.apiOk -}}
-  {{- $uid := printf "%v" (or (index $result.user "id") "") -}}
-  {{- $authorshipRepos := slice -}}
-  {{- with index $result.user "codeContributedTo" -}}
-    {{- range index . "nodes" | default (slice) -}}
-      {{- if reflect.IsMap . -}}
-        {{- with index . "nameWithOwner" -}}
-          {{- $authorshipRepos = $authorshipRepos | append (printf "%v" .) -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- if and $uid (gt (len $authorshipRepos) 0) -}}
-    {{- $authBody := partial "github-profile/build-query.html" (dict "kind" "authorship" "uid" $uid "repos" $authorshipRepos) -}}
-    {{- $auth := partial "github-profile/fetch-retry.html" (dict
-      "kind" "authorship"
-      "url" $graphqlUrl
-      "method" "post"
-      "body" $authBody
-      "user" $user
-      "token" $token
-      "tokenFp" $tokenFp
-    ) -}}
-    {{- $authResult := $auth.result -}}
-    {{- if $authResult.ok -}}
-      {{/* Decode the aliased blocks back to repositories by index: alias r<i>
-           names $authorshipRepos position i, which build-query.html preserves
-           even across a skipped invalid entry. A nulled block (renamed or
-           restricted repository) leaves its repository out of the map, and a
-           count that fails the int cast does the same -- absence means "no
-           usable numerator here", which derive-languages.html answers with
-           its per-repository fallback, while a resolved count of 0 is a real
-           measurement and MUST survive the decode.
-
-           Success is at least ONE resolved repository, not the presence of a
-           data object: a token allowed to read none of the repositories gets
-           a 200 whose blocks are ALL null with no errors entry, and blessing
-           that as authorshipOk would degrade every numerator to the window
-           fallback with nothing in the log saying so. */}}
-      {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $authResult) -}}
-      {{- $authorship := dict -}}
-      {{- range $i, $repoName := $authorshipRepos -}}
-        {{- with index $env.data (printf "r%d" $i) -}}
-          {{- with index . "defaultBranchRef" -}}
-            {{- with index . "target" -}}
-              {{- with index . "mine" -}}
-                {{- $t := try (int (index . "totalCount")) -}}
-                {{- if not $t.Err -}}
-                  {{- $authorship = merge $authorship (dict $repoName $t.Value) -}}
-                {{- end -}}
-              {{- end -}}
-            {{- end -}}
+    {{- $repos := slice -}}
+    {{- range $commitLists -}}
+      {{- range .list | default (slice) -}}
+        {{- with index . "repository" -}}
+          {{- with index . "nameWithOwner" -}}
+            {{- $repos = $repos | append (printf "%v" .) -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
-      {{- if gt (len $authorship) 0 -}}
-        {{- $result = merge $result (dict "authorshipOk" true "authorship" $authorship) -}}
-      {{- else -}}
-        {{- warnf "[github-profile] The authorship query for user %q resolved none of its %d repositories; weighting the worked-in language row by contribution-window commit counts instead. See %s" $user (len $authorshipRepos) $position -}}
-      {{- end -}}
-    {{- else if $auth.hostDownSkipped -}}
-      {{- warnf "[github-profile] Skipping the authorship fetch for user %q: api.github.com was marked unreachable earlier in this build. Weighting the worked-in language row by contribution-window commit counts instead. See %s" $user $position -}}
-    {{- else -}}
-      {{- warnf "[github-profile] Failed to fetch the authorship counts for user %q after %d attempt(s) (errorClass=%s, statusCode=%d, message=%q). Weighting the worked-in language row by contribution-window commit counts instead. See %s" $user $auth.attemptsUsed $authResult.errorClass $authResult.statusCode $authResult.errorMessage $position -}}
     {{- end -}}
-  {{- else if gt (len $authorshipRepos) 0 -}}
-    {{/* Repositories to weight but no id to weight them by: the snapshot
-         requests the global node id unconditionally, so its absence is a
-         degradation, and a silent one would be indistinguishable from the
-         request never having been needed. */}}
-    {{- warnf "[github-profile] The snapshot for user %q carried no global node id, so the authorship counts cannot be requested; weighting the worked-in language row by contribution-window commit counts instead. See %s" $user $position -}}
+
+    {{- $prs := partial "github-profile/fetch-pull-requests.html" (merge $work (dict "chains" $chains)) -}}
+    {{- $workResult := dict
+      "requested" true
+      "failed" $prs.failed
+      "listsOk" $listsOk
+      "prsOk" $prs.pagesOk
+      "prs" $prs.prs
+      "pushes" (dict)
+      "prCommitFailedRepos" $prs.prCommitFailedRepos
+      "historyFailedRepos" (slice)
+    -}}
+    {{- if not $prs.failed -}}
+      {{- $hist := partial "github-profile/fetch-history.html" (merge $work (dict
+        "repos" (uniq $repos)
+        "uid" (printf "%v" (or (index $core "id") ""))
+        "since" $since
+        "until" $window.to
+      )) -}}
+      {{- $workResult = merge $workResult (dict "failed" $hist.failed "pushes" $hist.pushes "historyFailedRepos" $hist.failedRepos) -}}
+    {{- end -}}
+    {{- $result = merge $result (dict "work" $workResult) -}}
+
+    {{/* ---------- 4. The worked-in languages ---------- */}}
+    {{- $complete := and $listsOk (not $workResult.failed) (eq (len $workResult.prCommitFailedRepos) 0) (eq (len $workResult.historyFailedRepos) 0) -}}
+    {{- if and (eq $languageScope "worked-in") $complete -}}
+      {{- $counts := partial "github-profile/commit-counts.html" $workResult -}}
+      {{- $members := slice -}}
+      {{- range $repo, $count := $counts.perRepo -}}
+        {{- if and (gt $count 0) (ne (index (split $repo "/") 0) $apiLogin) -}}
+          {{- $members = $members | append $repo -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $code := partial "github-profile/fetch-languages.html" (merge $work (dict "members" (sort $members) "since" $since "until" $window.to)) -}}
+      {{- $result = merge $result (dict "code" (dict "requested" true "ok" $code.ok "repos" $code.repos)) -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 

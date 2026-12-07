@@ -1,0 +1,67 @@
+{{/*
+  The commit numbers of the card: the headline count, the merged count, and
+  the per-owner counts of the rollup.
+
+  The person's commits in the period are the commits they authored inside
+  the pull requests they opened in the period (any state), plus their
+  default-branch commits in the period that none of their pull requests
+  contains (github-profile/commit-counts.html sums them). A number that rests
+  on a request that failed is unavailable, and nothing stands in for it:
+  after a failed work request no later request was sent, so every commit
+  number is unavailable; so is every commit number when GitHub withheld the
+  lists naming the repositories to walk; an entry GitHub withheld inside an
+  answered request makes the headline and its owner's count unavailable, while
+  every other owner's count is complete.
+
+  Context expectations:
+  - .work (dict)         .raw.work of github-profile/fetch.html.
+
+  Returns a dict:
+  - available (bool)     The headline commit count is complete.
+  - value (int)          The headline commit count (meaningful only when
+                         available).
+  - mergedAvailable (bool) Every pull-request page resolved.
+  - merged (int)         The pull requests opened in the period that were
+                         merged.
+  - perRepo (map)        "owner/name" -> own commits in the period.
+  - perOwner (map)       owner login -> own commits in the period.
+  - allUnavailable (bool) No owner's count is complete: the work requests were
+                         not sent, the commit lists were withheld, or a work
+                         request failed and the rest were not sent.
+  - unavailableOwners (slice) The owners of withheld entries, whose counts
+                         alone are incomplete.
+*/}}
+
+{{- $work := .work -}}
+{{- $counts := partial "github-profile/commit-counts.html" $work -}}
+
+{{/* Per owner: the part of nameWithOwner before the slash, which is how
+     GitHub spells the owner in both the records and the history keys. */}}
+{{- $perOwner := dict -}}
+{{- range $repo, $count := $counts.perRepo -}}
+  {{- $owner := index (split $repo "/") 0 -}}
+  {{- $perOwner = merge $perOwner (dict $owner (add (index $perOwner $owner | default 0) $count)) -}}
+{{- end -}}
+
+{{- $unavailableOwners := slice -}}
+{{- range $list := slice $work.historyFailedRepos $work.prCommitFailedRepos -}}
+  {{- range $repo := $list -}}
+    {{- $owner := index (split $repo "/") 0 -}}
+    {{- if not (in $unavailableOwners $owner) -}}
+      {{- $unavailableOwners = $unavailableOwners | append $owner -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $available := and $work.requested $work.listsOk (not $work.failed) (eq (len $work.prCommitFailedRepos) 0) (eq (len $work.historyFailedRepos) 0) -}}
+
+{{- return (dict
+  "available" $available
+  "value" $counts.value
+  "mergedAvailable" (and $work.requested $work.prsOk)
+  "merged" $counts.merged
+  "perRepo" $counts.perRepo
+  "perOwner" $perOwner
+  "allUnavailable" (or (not $work.requested) (not $work.listsOk) $work.failed)
+  "unavailableOwners" $unavailableOwners
+) -}}

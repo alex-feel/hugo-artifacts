@@ -1,84 +1,111 @@
 {{/*
-  The contribution calendar, its 90-day recency and its streaks.
+  The contribution calendar grid, and the contribution total, active days
+  and streaks of the card's period.
+
+  The grid always shows the snapshot's 12-month window, because GitHub's
+  calendar spans at most one year. The numbers follow the period: under
+  history "year" they are the window's own; under "all" they run over the
+  cells of every year's calendar, oldest first, so the total is all-time,
+  active days count every year, and a streak may cross December 31.
 
   Context expectations:
-  - .raw (dict)          Return value of github-profile/fetch.html. Reads
-                         .raw.user.contributionsCollection.contributionCalendar,
-                         the snapshot window's calendar.
+  - .raw (dict)          Return value of github-profile/fetch.html.
+  - .historyEffective (string) "year" or "all" (github-profile/derive-period.html).
   - .showStreak (bool)   Whether to compute the streaks.
 
   Returns a dict:
-  - calendarWeeks (slice) One dict per week, each carrying "days": a slice
-                         of (dict "date" "count" "level") in API order.
-  - calendarTotal (int)  The calendar's own totalContributions.
-  - recentActive (int)   Days with a contribution among the trailing 90
-                         day cells.
-  - recentTotal (int)    Contributions summed over those 90 day cells.
-  - streakCurrent (int)  Consecutive contribution days ending on the last
-                         cell; -1 when streaks are off or the calendar is
-                         empty.
+  - calendarWeeks (slice) The grid: one dict per week, each carrying "days",
+                         a slice of (dict "date" "count" "level" "weekday") in
+                         API order. weekday is the API's 0-6 (Sunday 0), or -1
+                         when the cell carries none.
+  - gridTotal (int)      The grid's own totalContributions.
+  - calendarTotal (int)  Contributions over the period.
+  - activeDays (int)     Days with a contribution over the period.
+  - streakCurrent (int)  Consecutive contribution days ending on the period's
+                         last cell, or on the one before when the last cell is
+                         empty; -1 when streaks are off or there are no cells.
   - streakLongest (int)  The longest such run; -1 under the same conditions.
 */}}
 
-{{- $cc := dict -}}
-{{- with index .raw.user "contributionsCollection" -}}
-  {{- $cc = . -}}
-{{- end -}}
+{{- $raw := .raw -}}
+{{- $cc := index $raw.user "contributionsCollection" | default (dict) -}}
 
 {{- $calendarWeeks := slice -}}
-{{- $flatDays := slice -}}
-{{- $calendarTotal := 0 -}}
+{{- $gridCells := slice -}}
+{{- $gridTotal := 0 -}}
 {{- with index $cc "contributionCalendar" -}}
-  {{- $calendarTotal = partial "github-profile/to-int.html" (index . "totalContributions") -}}
+  {{- $gridTotal = partial "github-profile/to-int.html" (index . "totalContributions") -}}
   {{- range index . "weeks" | default (slice) -}}
     {{- $days := slice -}}
     {{- range index . "contributionDays" | default (slice) -}}
+      {{- $weekday := -1 -}}
+      {{- $wd := printf "%v" (index . "weekday") -}}
+      {{- if findRE `^[0-6]$` $wd -}}
+        {{- $weekday = int $wd -}}
+      {{- end -}}
       {{- $day := dict
         "date" (printf "%v" (or (index . "date") ""))
         "count" (partial "github-profile/to-int.html" (index . "contributionCount"))
         "level" (printf "%v" (or (index . "contributionLevel") "NONE"))
+        "weekday" $weekday
       -}}
       {{- $days = $days | append $day -}}
-      {{- $flatDays = $flatDays | append $day -}}
+      {{- $gridCells = $gridCells | append $day -}}
     {{- end -}}
     {{- $calendarWeeks = $calendarWeeks | append (dict "days" $days) -}}
   {{- end -}}
 {{- end -}}
 
-{{/* 90-day recency window: the trailing 90 day-cells of the calendar. */}}
-{{- $recentDays := $flatDays -}}
-{{- if gt (len $flatDays) 90 -}}
-  {{- $recentDays = last 90 $flatDays -}}
+{{/* The period's cells and total. */}}
+{{- $cells := $gridCells -}}
+{{- $calendarTotal := $gridTotal -}}
+{{- if eq .historyEffective "all" -}}
+  {{- $cells = slice -}}
+  {{- $calendarTotal = 0 -}}
+  {{- $yearKeys := slice -}}
+  {{- range $k, $v := $raw.yearTotals -}}
+    {{- $yearKeys = $yearKeys | append $k -}}
+  {{- end -}}
+  {{- range sort $yearKeys -}}
+    {{- with index (index $raw.yearTotals .) "contributionCalendar" -}}
+      {{- $calendarTotal = add $calendarTotal (partial "github-profile/to-int.html" (index . "totalContributions")) -}}
+      {{- range index . "weeks" | default (slice) -}}
+        {{- range index . "contributionDays" | default (slice) -}}
+          {{- $cells = $cells | append (dict "count" (partial "github-profile/to-int.html" (index . "contributionCount"))) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
-{{- $recentActive := 0 -}}
-{{- $recentTotal := 0 -}}
-{{- range $recentDays -}}
+
+{{- $activeDays := 0 -}}
+{{- range $cells -}}
   {{- if gt .count 0 -}}
-    {{- $recentActive = add $recentActive 1 -}}
-    {{- $recentTotal = add $recentTotal .count -}}
+    {{- $activeDays = add $activeDays 1 -}}
   {{- end -}}
 {{- end -}}
 
 {{/* ---------- Streaks (opt-in) ---------- */}}
 {{- $streakCurrent := -1 -}}
 {{- $streakLongest := -1 -}}
-{{- if and .showStreak (gt (len $flatDays) 0) -}}
-  {{/* Current streak: consecutive contribution days ending today, or ending
-       yesterday when today has no contribution yet (the
-       github-readme-streak-stats definition). */}}
+{{- if and .showStreak (gt (len $cells) 0) -}}
+  {{/* Current streak: consecutive contribution days ending on the last cell,
+       or ending the day before when the last cell has no contribution yet
+       (the github-readme-streak-stats definition). The last cell is the
+       build day under history "year". */}}
   {{- $streakCurrent = 0 -}}
-  {{- range $i, $day := collections.Reverse $flatDays -}}
+  {{- range $i, $day := collections.Reverse $cells -}}
     {{- if gt $day.count 0 -}}
       {{- $streakCurrent = add $streakCurrent 1 -}}
     {{- else if eq $i 0 -}}
-      {{/* Today without a contribution does not reset the streak. */}}
+      {{/* An empty last day does not reset the streak. */}}
     {{- else -}}
       {{- break -}}
     {{- end -}}
   {{- end -}}
   {{- $streakLongest = 0 -}}
   {{- $run := 0 -}}
-  {{- range $flatDays -}}
+  {{- range $cells -}}
     {{- if gt .count 0 -}}
       {{- $run = add $run 1 -}}
       {{- if gt $run $streakLongest -}}
@@ -92,9 +119,9 @@
 
 {{- return (dict
   "calendarWeeks" $calendarWeeks
+  "gridTotal" $gridTotal
   "calendarTotal" $calendarTotal
-  "recentActive" $recentActive
-  "recentTotal" $recentTotal
+  "activeDays" $activeDays
   "streakCurrent" $streakCurrent
   "streakLongest" $streakLongest
 ) -}}

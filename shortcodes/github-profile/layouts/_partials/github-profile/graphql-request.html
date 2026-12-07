@@ -1,0 +1,49 @@
+{{/*
+  Sends one GraphQL request through the retry loop and reads its envelope:
+  the one call every request partial of this module makes, so each reports a
+  failure in the same vocabulary.
+
+  Context expectations:
+  - .kind, .body, .user, .day, .token, .tokenFp: as github-profile/fetch-retry.html
+    takes them.
+
+  Returns (dict):
+  - .ok (bool)           The transport delivered a response. Which root field
+                         of .data must resolve is the caller's question.
+  - .hostDown (bool)     The host-down breaker was open, so nothing was sent.
+  - .data (map)          The envelope's data object; an empty dict when the
+                         transport failed or the response carried none.
+  - .errors (slice)      The envelope's errors[] entries.
+  - .errorClass (string) The transport's class when it failed, otherwise the
+                         envelope's (graphql-envelope.html).
+  - .statusCode (int)    The last attempt's HTTP status (200 for an envelope).
+  - .message (string)    The transport's error message, or the envelope's first
+                         error message; "" when there is none.
+  - .attempts (int)      How many attempts ran.
+  - .waitHintSeconds (int) The transport's retry hint (a rate-limit reset).
+*/}}
+
+{{- $fetch := partial "github-profile/fetch-retry.html" . -}}
+{{- $result := $fetch.result -}}
+{{- $out := dict
+  "ok" $result.ok
+  "hostDown" $fetch.hostDownSkipped
+  "data" (dict)
+  "errors" (slice)
+  "errorClass" $result.errorClass
+  "statusCode" $result.statusCode
+  "message" $result.errorMessage
+  "attempts" $fetch.attemptsUsed
+  "waitHintSeconds" $result.waitHintSeconds
+-}}
+{{- if $result.ok -}}
+  {{- $env := partial "github-profile/graphql-envelope.html" (dict "result" $result) -}}
+  {{- $out = merge $out (dict
+    "data" $env.data
+    "errors" $env.errors
+    "errorClass" $env.errorClass
+    "message" $env.message
+  ) -}}
+{{- end -}}
+
+{{- return $out -}}

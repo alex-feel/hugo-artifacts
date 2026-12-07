@@ -20,6 +20,8 @@ import {BUILDS, page, headline, elementsByClass, bytesOf} from './helpers.js';
 const NOTE_SEP_BYTES = [0x20, 0xe2, 0x80, 0x94, 0x20];
 // COMMA, SPACE. The i18n default of github_profile_sep.
 const GROUP_SEP_BYTES = [0x2c, 0x20];
+// COLON, SPACE. The i18n default of github_profile_window_sep.
+const WINDOW_SEP_BYTES = [0x3a, 0x20];
 
 for (const build of BUILDS) {
   test(`[${build.name}] the note separator carries a space on BOTH sides of the em dash`, () => {
@@ -55,14 +57,16 @@ for (const build of BUILDS) {
 
   test(`[${build.name}] every group separator keeps its trailing space`, () => {
     // The comma separators are the same defect class one step earlier: they
-    // are the only thing standing between "1.8k commits" and "1.3k merged
-    // pull requests" in the text layer, since CSS gaps and ::before dividers
-    // never enter it. The fixture renders five metric groups before the floor
-    // note, so five separators sit between them.
+    // are the only thing standing between "31 commits" and "9 pull requests
+    // opened" in the text layer, since CSS gaps and ::before dividers never
+    // enter it. The fixture renders seven metric groups before the floor
+    // note, so six separators sit between them.
     const seps = elementsByClass(headline(build.dir).inner, 'github-profile__sep').filter(
-      (n) => !n.classes.includes('github-profile__sep--note'),
+      (n) =>
+        !n.classes.includes('github-profile__sep--note') &&
+        !n.classes.includes('github-profile__sep--window'),
     );
-    assert.equal(seps.length, 5, 'one separator between each pair of rendered metric groups');
+    assert.equal(seps.length, 6, 'one separator between each pair of rendered metric groups');
 
     for (const sep of seps) {
       assert.deepEqual(
@@ -71,6 +75,14 @@ for (const build of BUILDS) {
         `group separator published as ${JSON.stringify(sep.inner)}`,
       );
     }
+  });
+
+  test(`[${build.name}] the window statement is followed by its own separator`, () => {
+    // The strip opens with the period it covers, and a colon and a space part
+    // it from the first metric in the text layer.
+    const seps = elementsByClass(headline(build.dir).inner, 'github-profile__sep--window');
+    assert.equal(seps.length, 1, 'exactly one window separator');
+    assert.deepEqual(bytesOf(seps[0].inner), WINDOW_SEP_BYTES);
   });
 
   test(`[${build.name}] no separator is published empty`, () => {

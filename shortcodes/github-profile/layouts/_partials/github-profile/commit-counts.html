@@ -1,0 +1,35 @@
+{{/*
+  The person's own commits in the period, per repository: the commits they
+  authored inside the pull requests they opened (the pull-request records),
+  plus their default-branch commits that none of their pull requests contains
+  (the history counts). A pure function of the work results, shared by
+  fetch.html (which repositories the worked-in row requests) and
+  derive-commits.html (every commit number the card shows).
+
+  Context expectations:
+  - .prs (slice)         The records of github-profile/fetch-pull-requests.html.
+  - .pushes (map)        "owner/name" -> count, from github-profile/fetch-history.html.
+
+  Returns (dict):
+  - .perRepo (map)       "owner/name" -> own commits in the period.
+  - .value (int)         The sum over every repository.
+  - .merged (int)        The pull requests whose merged flag is set.
+*/}}
+
+{{- $perRepo := dict -}}
+{{- $merged := 0 -}}
+{{- range .prs | default (slice) -}}
+  {{- $perRepo = merge $perRepo (dict .repo (add (index $perRepo .repo | default 0) .own)) -}}
+  {{- if .merged -}}
+    {{- $merged = add $merged 1 -}}
+  {{- end -}}
+{{- end -}}
+{{- range $repo, $count := .pushes | default (dict) -}}
+  {{- $perRepo = merge $perRepo (dict $repo (add (index $perRepo $repo | default 0) $count)) -}}
+{{- end -}}
+{{- $value := 0 -}}
+{{- range $repo, $count := $perRepo -}}
+  {{- $value = add $value $count -}}
+{{- end -}}
+
+{{- return (dict "perRepo" $perRepo "value" $value "merged" $merged) -}}

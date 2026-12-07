@@ -1,9 +1,19 @@
 {{/*
   The opt-in activity score.
 
+  The inputs follow the card's headline: the person's own commits, pull
+  requests opened, issues opened and reviews submitted over the period, plus
+  their owned stars and followers, which are current. The formula's commit
+  medians (250, 1000 under history "all") were published for GitHub's count
+  of commits that landed, and here meet the module's own commit count. When
+  the commit count is unavailable the score is not computed, because a score
+  without one of its inputs would be a different score.
+
   Context expectations:
   - .totals (dict)       The totals from github-profile/derive-period.html;
-                         reads commits, prs, issues and reviews.
+                         reads prs, issues and reviews.
+  - .commits (dict)      The return value of github-profile/derive-commits.html;
+                         reads available and value.
   - .ownedStars (int)    Stars summed over the owned repositories.
   - .followers (int)     The follower count.
   - .historyEffective (string) "year" or "all"; selects the commit median.
@@ -11,7 +21,7 @@
 
   Returns a dict:
   - rankLevel (string)   S, A+, A, A-, B+, B, B-, C+ or C; "" when the score
-                         is off.
+                         is off or the commit count is unavailable.
   - rankPercentile (string) The percentile rendered to one decimal place;
                          "0.0" when the score is off.
 */}}
@@ -28,12 +38,12 @@
      levels S through C. */}}
 {{- $rankLevel := "" -}}
 {{- $rankPercentile := 0.0 -}}
-{{- if .showRank -}}
+{{- if and .showRank .commits.available -}}
   {{- $commitsMedian := 250.0 -}}
   {{- if eq .historyEffective "all" -}}
     {{- $commitsMedian = 1000.0 -}}
   {{- end -}}
-  {{- $eCommits := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.commits) $commitsMedian))) -}}
+  {{- $eCommits := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float .commits.value) $commitsMedian))) -}}
   {{- $ePrs := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.prs) 50.0))) -}}
   {{- $eIssues := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.issues) 25.0))) -}}
   {{- $eReviews := math.Sub 1 (math.Pow 2 (math.Mul -1 (math.Div (float $totals.reviews) 2.0))) -}}

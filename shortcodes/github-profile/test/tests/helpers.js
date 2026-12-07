@@ -1,8 +1,9 @@
 /* global process, Buffer */
 // Shared helpers for the build-output assertion specs.
 //
-// The runner publishes the SAME fixture twice -- FIXTURE_PUBLIC (a plain
-// build) and FIXTURE_PUBLIC_MINIFIED (the same fixture built with --minify) --
+// The runner publishes the SAME fixture in two offline builds --
+// FIXTURE_PUBLIC (a plain build) and FIXTURE_PUBLIC_MINIFIED (the same
+// fixture built with --minify) --
 // because the defect this suite pins is invisible in the plain build. Two
 // more builds have specs of their own: the origin build (14-avatar-fetch) and
 // the failure build, whose pages make requests fail (FAILURE_BUILD below). Hugo's
@@ -44,10 +45,9 @@ export const FAILURE_BUILD = {
 };
 
 // The canned GitHub responses the fixture seam serves, read back the way the
-// module's fetch.html returns them for fixture-dev: the snapshot's byRepo lists
-// grafted into the core user's contributionsCollection, and the authorship
-// answers as a map of resolved counts, where a null answer is absent exactly as
-// the module's decode leaves it. Specs compute expected values from these.
+// module's fetch.html returns the snapshot for fixture-dev: the byRepo lists
+// grafted into the core user's contributionsCollection. Specs compute expected
+// values from these rather than restating them.
 export function cannedProfile() {
   const here = dirname(fileURLToPath(import.meta.url));
   const raw = JSON.parse(
@@ -58,12 +58,17 @@ export function cannedProfile() {
     ...core,
     contributionsCollection: {...core.contributionsCollection, ...byRepo.contributionsCollection},
   };
-  const authorship = {};
-  for (const [repo, answer] of Object.entries(raw.responses.authorship)) {
-    const count = answer?.defaultBranchRef?.target?.mine?.totalCount;
-    if (count !== undefined) authorship[repo] = count;
-  }
-  return {raw, user, authorship};
+  return {raw, user};
+}
+
+// The line a fixture page's shortcode call sits on, which is the line the
+// module's warnings name in their position.
+export function contentLine(dir, file) {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const source = readFileSync(join(here, '..', 'fixture', dir, file), 'utf8');
+  const index = source.split(/\r?\n/).findIndex((line) => line.startsWith('{{< github-profile'));
+  if (index === -1) throw new Error(`no github-profile call in ${dir}/${file}`);
+  return index + 1;
 }
 
 export function read(rel, dir = normalDir) {
@@ -79,13 +84,34 @@ export function page(dir, rel = 'index.html') {
 // The fixture's second page: the same widget under language-scope="worked-in".
 export const WORKED_IN_PAGE = 'languages-worked-in/index.html';
 
-// A failure-build page: the worked-in widget after the authorship request
-// FAILED (a front-matter key the canned-data seam reads), publishing the row
-// derive-languages.html computes from its fallback numerators.
-export const AUTHORSHIP_DEGRADED_PAGE = 'languages-worked-in-degraded/index.html';
+// The card under history="all", in Russian, with no work requests, and with
+// a history that needs two requests.
+export const HISTORY_ALL_PAGE = 'history-all/index.html';
+export const RU_PAGE = 'ru/window/index.html';
+export const NO_WORK_PAGE = 'no-work/index.html';
+export const WIDE_PAGE = 'wide/index.html';
 
-// A failure-build page: a login GitHub does not know, degraded to the chip.
-export const UNKNOWN_USER_PAGE = 'unknown-user/index.html';
+// The page publishing the requests, the window and the as-of probe, in both
+// languages.
+export const QUERY_PAGE = 'query-shape/index.html';
+export const RU_QUERY_PAGE = 'ru/query-shape/index.html';
+
+// The Markdown twin of the home page.
+export const HOME_MARKDOWN = 'index.md';
+
+// The failure build's pages, one failing request each (content-failure/).
+export const FAILURE_PAGES = [
+  'pr-page',
+  'history',
+  'pr-commits',
+  'languages',
+  'withheld',
+  'years',
+  'pr-chain',
+  'history-batches',
+  'restricted',
+  'unknown-user',
+];
 
 const VOID_ELEMENTS = new Set([
   'area',

@@ -1,0 +1,33 @@
+{{/*
+  Counts the commits of a pull request's commit list that the person authored.
+
+  The primary author decides: commit.author.user.login, compared with the
+  login the snapshot returned, so both sides carry GitHub's own spelling. A
+  commit whose author email is linked to no account has a null user and
+  counts for nobody; co-authors are not consulted.
+
+  Context expectations:
+  - .nodes (slice)       The commit list's nodes.
+  - .apiLogin (string)   The login the snapshot returned.
+
+  Returns: the count, an int.
+*/}}
+
+{{- $count := 0 -}}
+{{- range .nodes | default (slice) -}}
+  {{- $login := "" -}}
+  {{- if reflect.IsMap . -}}
+    {{- with index . "commit" -}}
+      {{- with index . "author" -}}
+        {{- with index . "user" -}}
+          {{- $login = printf "%v" (or (index . "login") "") -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $login (eq $login $.apiLogin) -}}
+    {{- $count = add $count 1 -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $count -}}

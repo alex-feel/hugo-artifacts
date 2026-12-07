@@ -1,0 +1,131 @@
+// One counting principle for every number: the person's own created work over
+// the period.
+//
+// The commit count is the commits the person authored inside the pull
+// requests they opened in the period, whatever state those pull requests are
+// in, plus their default-branch commits in the period that no pull request of
+// theirs contains: a direct push, a commit landed through somebody else's pull
+// request, a merge commit they made on somebody else's pull request. Commits
+// other authors added to their pull requests are not theirs. The rollup
+// splits the same count by owner, beside the pull requests opened, issues
+// opened and reviews submitted in the period, so no row and no headline can
+// show fewer commits than the pull requests that carry them.
+//
+// The fixture is cut so each part of that rule moves a number: #101, #102 and
+// #3 carry commits by other authors; #102 has a second commit page; toolkit's
+// history holds a direct push, a commit through maintainer-a's pull request
+// and a merge commit on one, beside a squash of the person's own #101; and
+// fixture-dev/toolbelt is the person's own repository.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BUILDS,
+  RU_PAGE,
+  WIDE_PAGE,
+  attrValue,
+  cannedProfile,
+  element,
+  elementsByClass,
+  page,
+} from './helpers.js';
+
+const {raw} = cannedProfile();
+const R = raw.responses;
+
+// Rollup rows in order: [owner, commits, pull requests, issues, reviews, total].
+const ROWS = [
+  ['fixture-labs', 14, 3, 18, 96, 131],
+  ['open-fixture', 4, 2, 4, 22, 32],
+  ['mega-org', 4, 1, 0, 0, 5],
+  ['solo-maintainer', 2, 1, 0, 0, 3],
+  ['another-org', 1, 1, 0, 0, 2],
+  ['issue-only-org', 0, 0, 1, 0, 1],
+];
+
+function metric(html, name) {
+  const found = elementsByClass(
+    element(html, 'github-profile__section--headline').inner,
+    'github-profile__metric',
+  ).find((m) => attrValue(m.openTag, 'data-metric') === name);
+  return found ? Number(attrValue(found.openTag, 'data-raw')) : null;
+}
+
+function rows(html) {
+  const list = element(html, 'github-profile__org-rollup');
+  return elementsByClass(list.inner, 'github-profile__org-roll').map((r) => [
+    attrValue(r.openTag, 'data-org'),
+    ...['commits', 'prs', 'issues', 'reviews', 'total'].map((k) =>
+      Number(attrValue(r.openTag, `data-${k}`)),
+    ),
+  ]);
+}
+
+const prNodes = () =>
+  Object.values(R.pullRequests['fixture-dev'].window).flatMap(
+    (p) => p.data.user.contributionsCollection.pullRequestContributions.nodes,
+  );
+
+test('the fixture carries every case the rule decides', () => {
+  // Anti-vacuity: each case below must exist in the data, or the exact numbers
+  // that follow would hold for an implementation that ignores it.
+  const authorsOf = (n) => n.pullRequest.commits.nodes.map((c) => c.commit.author.user.login);
+  const others = prNodes().filter((n) => authorsOf(n).some((a) => a !== 'fixture-dev'));
+  assert.deepEqual(others.map((n) => n.pullRequest.number).sort(), [101, 102, 3].sort());
+  assert.ok(prNodes().some((n) => n.pullRequest.commits.pageInfo.hasNextPage));
+  const toolkit = R.history.window['fixture-labs/toolkit'][''].defaultBranchRef.target.history;
+  const assoc = toolkit.nodes.map((n) => n.associatedPullRequests.nodes.map((p) => p.author.login));
+  assert.deepEqual(assoc, [[], ['fixture-dev'], ['maintainer-a'], ['maintainer-a']]);
+  assert.ok(
+    prNodes().some((n) => !n.pullRequest.merged) && prNodes().some((n) => n.pullRequest.merged),
+    'pull requests in more than one state',
+  );
+});
+
+for (const build of BUILDS) {
+  test(`[${build.name}] the rollup rows count the person's own work per owner`, () => {
+    assert.deepEqual(rows(page(build.dir)), ROWS);
+  });
+
+  test(`[${build.name}] no row and no headline shows fewer commits than pull requests`, () => {
+    for (const [owner, commits, prs] of rows(page(build.dir))) {
+      assert.ok(commits >= prs, `${owner}: ${commits} commits against ${prs} pull requests`);
+    }
+    const html = page(build.dir);
+    assert.ok(metric(html, 'commits') >= metric(html, 'prs'));
+  });
+
+  test(`[${build.name}] the headline counts own commits, the own repository included`, () => {
+    const html = page(build.dir);
+    // 23 own commits in the nine pull requests plus 8 default-branch commits
+    // outside them. The rows carry 25 of them; the other 6 are in the
+    // person's own repository, which forms no row.
+    assert.equal(metric(html, 'commits'), 31);
+    const rowCommits = rows(html).reduce((sum, r) => sum + r[1], 0);
+    assert.equal(rowCommits, 25);
+    assert.ok(!rows(html).some(([owner]) => owner === 'fixture-dev'), 'no row for the person');
+    assert.equal(metric(html, 'prs'), 9);
+    assert.equal(metric(html, 'external-repos'), 8);
+    assert.equal(metric(html, 'external-orgs'), 5);
+  });
+
+  test(`[${build.name}] the merged count is an addition, shown only when asked for`, () => {
+    // Five of the nine pull requests opened in the period were merged; the
+    // number of pull requests opened stays beside it.
+    assert.equal(metric(page(build.dir), 'prs-merged'), 5);
+    assert.equal(metric(page(build.dir), 'prs'), 9);
+    assert.equal(metric(page(build.dir, RU_PAGE), 'prs-merged'), null, 'off on the ru page');
+    assert.equal(metric(page(build.dir, RU_PAGE), 'prs'), 9);
+    // Never a rollup row stat.
+    const list = element(page(build.dir), 'github-profile__org-rollup');
+    assert.ok(!list.outer.includes('prs-merged'));
+  });
+
+  test(`[${build.name}] a history that needs two requests is counted whole`, () => {
+    // Eleven repositories with one push each, ten per history request: 11
+    // only when both requests were sent and decoded.
+    const html = page(build.dir, WIDE_PAGE);
+    assert.equal(metric(html, 'commits'), 11);
+    assert.equal(metric(html, 'external-repos'), 11);
+    assert.equal(metric(html, 'external-orgs'), 1);
+  });
+}

@@ -1,0 +1,46 @@
+{{/*
+  The contribution window: a pure function of the build day and the history
+  parameter. It reads nothing else and never calls `now`, which is what lets
+  a fixture publish its output for fixed days.
+
+  The window is the 12 months of whole UTC days ending ON the build day,
+  inclusive: from the day after the build day's date a year earlier through
+  the build day itself. The day is added FIRST and the year subtracted after:
+  subtracting first turns 2028-02-29 into 2027-03-01 and then 2027-03-02, a
+  365-day window that loses the leap day's anniversary. The span is therefore
+  365 or 366 days minus one second, which GitHub's contributionsCollection
+  accepts (its from/to span must not exceed one year). Both ends are parsed
+  and formatted in UTC explicitly, so the consuming site's timeZone setting
+  and its DST rules never enter the arithmetic.
+
+  Under history "all" the dict carries the SAME 12-month fields, because the
+  snapshot request and the calendar grid use the 12-month window under both
+  histories; the all-time period's own start is only known once the
+  snapshot's contributionYears arrive, so derive-period.html adds it.
+
+  Context expectations:
+  - .day (string)        The build day, "YYYY-MM-DD" (github-profile/build-day.html).
+  - .history (string)    "year" or "all".
+
+  Returns a dict:
+  - fromDay (string)     The window's first day, "YYYY-MM-DD".
+  - toDay (string)       The window's last day: the build day.
+  - from (string)        fromDay at 00:00:00 UTC, as GitHub's DateTime takes it.
+  - to (string)          toDay at 23:59:59 UTC.
+  - history (string)     The history parameter, as passed.
+  - year (int)           The build day's year, which ends the yearly blocks
+                         under history "all".
+*/}}
+
+{{- $day := time.AsTime .day "UTC" -}}
+{{- $fromDay := (($day.AddDate 0 0 1).AddDate -1 0 0).Format "2006-01-02" -}}
+{{- $toDay := $day.Format "2006-01-02" -}}
+
+{{- return (dict
+  "fromDay" $fromDay
+  "toDay" $toDay
+  "from" (printf "%sT00:00:00Z" $fromDay)
+  "to" (printf "%sT23:59:59Z" $toDay)
+  "history" .history
+  "year" $day.Year
+) -}}

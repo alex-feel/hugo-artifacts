@@ -1,0 +1,32 @@
+{{/*
+  The one element through which every section states the period its numbers
+  cover: the localized phrase as visible text, and the period as data.
+
+  The phrase is a day-or-coarser claim ("last 12 months", "all time") under
+  the daily-rebuild contract the README documents; the dates in the data
+  attributes are facts that cannot go stale. The element is announced text,
+  never aria-hidden -- it adds what nothing else in the section says -- and
+  a caller never places it inside a unit-word span, so a site that
+  clip-hides unit words keeps it.
+
+  Context expectations:
+  - .scope (string)      "year" or "all".
+  - .from, .to (string)  The period's first and last day, "YYYY-MM-DD".
+  - .tag (string)        "span" (inline, in a strip) or "p" (a block after a
+                         section title).
+  - .class (string)      An extra class, or "".
+
+  Output: <span|p class="github-profile__window [class]" data-window
+  data-window-from data-window-to>phrase</span|p>.
+*/}}
+
+{{- $phrase := T "github_profile_window_year" | default "last 12 months" -}}
+{{- if eq .scope "all" -}}
+  {{- $phrase = T "github_profile_window_all" | default "all time" -}}
+{{- end -}}
+{{- $tag := cond (eq .tag "p") "p" "span" -}}
+{{- $extra := "" -}}
+{{- with .class -}}
+  {{- $extra = printf " %s" . -}}
+{{- end -}}
+{{- printf `<%s class="github-profile__window%s" data-window="%s" data-window-from="%s" data-window-to="%s">%s</%s>` $tag $extra .scope .from .to (htmlEscape $phrase) $tag | safeHTML -}}

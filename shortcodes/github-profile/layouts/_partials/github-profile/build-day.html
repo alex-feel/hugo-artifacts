@@ -1,0 +1,27 @@
+{{/*
+  The build day: ONE UTC calendar date, "YYYY-MM-DD", for the whole build.
+
+  Every date the module sends to the API or publishes derives from this one
+  value -- the window every request covers, the build day in every request's
+  cache key, and the "as of" label on current facts -- so the HTML widget and
+  its Markdown twin, and every page of one build, send byte-identical request
+  bodies and publish one date, even when the build runs across UTC midnight.
+  Nothing below this partial reads the clock.
+
+  WHY THIS SHAPE. `partialCached` alone is not enough: Hugo keeps a separate
+  partial cache per language, so a cached `now` runs once per language and two
+  languages of one build could straddle midnight with two different days. A
+  bare hugo.Store check-then-set alone is not enough either: it is not atomic
+  and pages render in parallel, so concurrent first callers each pass the
+  check. `partialCached` WRAPPING the store check-then-set collapses the
+  callers to one per language, and language sites render in sequence, so the
+  later language reads the value the earlier one stored. The call lives here,
+  inside the public wrapper, so the guarantee holds however a caller writes
+  the call; do not call lib/build-day-value.html directly.
+
+  Context: none is read.
+
+  Returns: the build day as a "YYYY-MM-DD" string.
+*/}}
+
+{{- return partialCached "github-profile/lib/build-day-value.html" "" -}}

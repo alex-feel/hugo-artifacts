@@ -1,50 +1,61 @@
 {{/*
-  The per-organization rollup: the four by-repository lists grouped by
-  repository owner.
+  The per-organization rollup: the person's own work over the period,
+  grouped by repository owner.
+
+  Per owner: the commits the person made in that owner's repositories (the
+  same count the headline sums, github-profile/derive-commits.html), the pull
+  requests they opened, the issues they opened and the reviews they
+  submitted (the counts of the period's by-repository lists). The commit
+  list's own counts are not read: they are GitHub's count of commits that
+  landed, not the person's created work. The lists still decide which owners
+  exist, carry each owner's type and avatar, and the person's own login never
+  forms a row.
+
+  When a commit count is unavailable -- every owner's after a failed work
+  request, a withheld entry's owner's alone -- the row carries no commits and
+  no total, because the total would silently drop them; such rows sort and
+  cap by the sum of the numbers they do show.
+
+  Under orgRollupOwners "organizations" only Organization-typed owners enter
+  the grouping at all -- an owner node that resolved without its __typename is
+  dropped too, because the filter keeps only what it can prove -- so
+  orgRollupTotal, the cap, and the remainder note count only kept owners.
 
   Context expectations:
-  - .lists (dict)        The by-repository lists from
-                         github-profile/derive-period.html, keyed commit,
-                         issue, pr and review; a nil list reads as empty.
+  - .lists (dict)        The period's by-repository lists
+                         (github-profile/derive-period.html), keyed commit,
+                         issue, pr and review.
+  - .commits (dict)      The return value of github-profile/derive-commits.html.
   - .login (string)      The person's own login, whose repositories never
                          form a row.
   - .orgRollupOwners (string) "all" or "organizations", already normalized
                          by github-profile/derive.html.
-  - .orgRollupLimit (int) How many rows survive the cap, top-N by total; 0
+  - .orgRollupLimit (int) How many rows survive the cap, top-N by shown sum; 0
                          keeps every row.
 
   Returns a dict:
-  - orgRollup (slice)    One (dict "login" "type" "avatarUrl" "commits"
-                         "issues" "prs" "reviews" "total") per owner, sorted
-                         by total descending and capped at orgRollupLimit.
+  - orgRollup (slice)    One (dict "login" "type" "avatarUrl" "issues" "prs"
+                         "reviews" "shown" "commitsAvailable", plus "commits"
+                         and "total" when commitsAvailable) per owner, sorted
+                         by shown descending and capped at orgRollupLimit.
   - orgRollupTotal (int) The owner count before the cap.
 */}}
 
 {{- $login := .login -}}
 {{- $orgRollupOwners := .orgRollupOwners -}}
-{{- $orgRollupLimit := .orgRollupLimit -}}
-{{- $lists := .lists -}}
+{{- $commits := .commits -}}
 
-{{/* Groups the four *ContributionsByRepository lists by repository owner,
-     excluding the person's own account, yielding {commits, issues, prs,
-     reviews, avatarUrl} per organization or external user -- the composite
-     GitHub itself never presents. Scoped to the snapshot's rolling-year
-     window and to the API's top-100-repositories-per-type ceiling.
-
-     Under orgRollupOwners "organizations" only Organization-typed owners
-     enter the grouping at all -- an owner node that resolved without its
-     __typename is dropped too, because the filter keeps only what it can
-     prove -- so orgRollupTotal, the cap, and the remainder note all count
-     only kept owners. */}}
+{{/* Walked in the order commit, issue, pull request, review: an owner's
+     avatar comes from the first list that carries one. */}}
 {{- $roll := dict -}}
-{{- $rollSources := slice
-  (dict "list" "commit" "key" "commits")
+{{- $sources := slice
+  (dict "list" "commit" "key" "")
   (dict "list" "issue" "key" "issues")
   (dict "list" "pr" "key" "prs")
   (dict "list" "review" "key" "reviews")
 -}}
-{{- range $src := $rollSources -}}
-  {{- range index $lists $src.list | default (slice) -}}
+{{- range $src := $sources -}}
+  {{- range index $.lists $src.list | default (slice) -}}
     {{- $ownerLogin := "" -}}
     {{- $ownerType := "" -}}
     {{- $ownerAvatar := "" -}}
@@ -59,36 +70,45 @@
     {{- with index . "contributions" -}}
       {{- $count = partial "github-profile/to-int.html" (index . "totalCount") -}}
     {{- end -}}
-    {{- if and $ownerLogin (ne $ownerLogin $login) (gt $count 0) (or (ne $orgRollupOwners "organizations") (eq $ownerType "Organization")) -}}
-      {{- $entry := dict "login" $ownerLogin "type" $ownerType "avatarUrl" "" "commits" 0 "issues" 0 "prs" 0 "reviews" 0 "total" 0 -}}
+    {{- if and $ownerLogin (ne $ownerLogin $login) (or (ne $orgRollupOwners "organizations") (eq $ownerType "Organization")) -}}
+      {{- $entry := dict "login" $ownerLogin "type" $ownerType "avatarUrl" "" "issues" 0 "prs" 0 "reviews" 0 -}}
       {{- with index $roll $ownerLogin -}}
         {{- $entry = . -}}
       {{- end -}}
-      {{/* The same owner appears in up to four lists carrying one avatarUrl,
-           so the first non-empty occurrence wins; the guard only matters for
-           a node shape where the owner block resolved without the scalar. */}}
+      {{/* The same owner appears in up to four lists, so the first
+           non-empty avatar wins. */}}
       {{- if and $ownerAvatar (not (index $entry "avatarUrl")) -}}
         {{- $entry = merge $entry (dict "avatarUrl" $ownerAvatar) -}}
       {{- end -}}
-      {{- $entry = merge $entry (dict
-        $src.key (add (index $entry $src.key) $count)
-        "total" (add (index $entry "total") $count)
-      ) -}}
+      {{- with $src.key -}}
+        {{- $entry = merge $entry (dict . (add (index $entry .) $count)) -}}
+      {{- end -}}
       {{- $roll = merge $roll (dict $ownerLogin $entry) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
+
 {{- $orgRollup := slice -}}
 {{- range $ownerLogin, $entry := $roll -}}
-  {{- $orgRollup = $orgRollup | append $entry -}}
+  {{- $available := and (not $commits.allUnavailable) (not (in $commits.unavailableOwners $ownerLogin)) -}}
+  {{- $shown := add $entry.issues $entry.prs $entry.reviews -}}
+  {{- $row := merge $entry (dict "commitsAvailable" $available) -}}
+  {{- if $available -}}
+    {{- $ownerCommits := index $commits.perOwner $ownerLogin | default 0 -}}
+    {{- $shown = add $shown $ownerCommits -}}
+    {{- $row = merge $row (dict "commits" $ownerCommits "total" $shown) -}}
+  {{- end -}}
+  {{- if gt $shown 0 -}}
+    {{- $orgRollup = $orgRollup | append (merge $row (dict "shown" $shown)) -}}
+  {{- end -}}
 {{- end -}}
-{{- $orgRollup = sort $orgRollup "total" "desc" -}}
+{{- $orgRollup = sort $orgRollup "shown" "desc" -}}
 {{/* The pre-cap owner count leaves this partial beside the capped list, so
      the renderer can say how many rows the cap cut instead of truncating
      silently. */}}
 {{- $orgRollupTotal := len $orgRollup -}}
-{{- if and (gt $orgRollupLimit 0) (gt $orgRollupTotal $orgRollupLimit) -}}
-  {{- $orgRollup = first $orgRollupLimit $orgRollup -}}
+{{- if and (gt .orgRollupLimit 0) (gt $orgRollupTotal .orgRollupLimit) -}}
+  {{- $orgRollup = first .orgRollupLimit $orgRollup -}}
 {{- end -}}
 
 {{- return (dict "orgRollup" $orgRollup "orgRollupTotal" $orgRollupTotal) -}}

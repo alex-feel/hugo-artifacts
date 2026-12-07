@@ -9,12 +9,11 @@
 // carries its true total in data-total, and a visible localized "and N
 // more" note follows exactly when the rendered rows fall short of it.
 //
-// The contributed list's total is the CONNECTION's totalCount, not a length
-// taken after the fetch: the canned response reports 20 repositories while
-// returning 9 nodes, standing in for the truncation the API itself performs
-// past its 100-node ceiling. That is why limits-off still shows its note --
-// a cap of 0 keeps every fetched row, and 11 repositories were never
-// fetched to keep.
+// The contributed list's total is the number of distinct repositories the
+// person contributed to in the period -- the headline's external repositories
+// metric reports the same number -- and the membership list's total is the
+// connection's totalCount, which the canned response sets above its node
+// count, standing in for memberships past the query's page.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -73,8 +72,8 @@ for (const build of BUILDS) {
       'github-profile__org-roll',
       'org-rollup',
     );
-    assert.equal(total, 4, 'four external owners roll up');
-    assert.equal(rows.length, 4, 'and the default cap of 10 cuts none of them');
+    assert.equal(total, 6, 'six external owners roll up');
+    assert.equal(rows.length, 6, 'and the default cap of 10 cuts none of them');
     assert.deepEqual(notes, [], 'nothing was cut, so nothing claims to have been');
   });
 
@@ -85,14 +84,31 @@ for (const build of BUILDS) {
       'github-profile__org-roll',
       'org-rollup',
     );
-    assert.equal(total, 4, 'the declared total is the PRE-cap owner count');
+    assert.equal(total, 6, 'the declared total is the PRE-cap owner count');
     assert.deepEqual(
       rows.map((r) => attrValue(r.openTag, 'data-org')),
       ['fixture-labs', 'open-fixture'],
       'the two rows that survive are the top two by total, in order',
     );
     assert.equal(notes.length, 1, 'the cut is visible');
-    assert.equal(textOf(notes[0].inner), 'and 2 more', 'as real localized text');
+    assert.equal(textOf(notes[0].inner), 'and 4 more', 'as real localized text');
+  });
+
+  test(`[${build.name}] contributed-limit="3" keeps the three most starred and says what it cut`, () => {
+    const {rows, notes, total} = truncationSurfaces(
+      section(build.dir, ROLLUP_LIMITED_PAGE, 'contributed'),
+      'github-profile__contributed',
+      'github-profile__repo',
+      'contributed',
+    );
+    assert.equal(total, 8, 'eight distinct repositories contributed to in the period');
+    assert.deepEqual(
+      rows.map((r) => attrValue(r.openTag, 'data-repo')),
+      ['mega-org/monolith', 'fixture-labs/toolkit', 'open-fixture/parser'],
+      'the three most starred, in order',
+    );
+    assert.equal(notes.length, 1);
+    assert.equal(textOf(notes[0].inner), 'and 5 more');
   });
 
   test(`[${build.name}] the note reaches the text layer a reader extracts`, () => {
@@ -100,19 +116,19 @@ for (const build of BUILDS) {
     // HTML-to-text reader of the section must get the sentence.
     const sec = section(build.dir, ROLLUP_LIMITED_PAGE, 'org-rollup');
     assert.ok(
-      extractedText(sec.inner).endsWith('and 2 more'),
+      extractedText(sec.inner).endsWith('and 4 more'),
       'the extracted section text ends with the remainder note',
     );
   });
 
-  test(`[${build.name}] limit 0 keeps every derived row, and only the API's own cut remains`, () => {
+  test(`[${build.name}] limit 0 keeps every derived row, and nothing claims a cut`, () => {
     const rollup = truncationSurfaces(
       section(build.dir, LIMITS_OFF_PAGE, 'org-rollup'),
       'github-profile__org-rollup',
       'github-profile__org-roll',
       'org-rollup',
     );
-    assert.equal(rollup.rows.length, 4, 'limit 0 renders all four owners');
+    assert.equal(rollup.rows.length, 6, 'limit 0 renders all six owners');
     assert.deepEqual(rollup.notes, [], 'with nothing cut and no note');
 
     const contributed = truncationSurfaces(
@@ -121,11 +137,9 @@ for (const build of BUILDS) {
       'github-profile__repo',
       'contributed',
     );
-    assert.equal(contributed.total, 20, 'the total is the connection totalCount');
-    assert.equal(contributed.rows.length, 9, 'every FETCHED repository renders');
-    assert.equal(contributed.notes.length, 1, 'and the note names what was never fetched');
-    assert.equal(attrValue(contributed.notes[0].openTag, 'data-raw'), '11');
-    assert.equal(textOf(contributed.notes[0].inner), 'and 11 more');
+    assert.equal(contributed.total, 8, 'the total is the distinct repositories of the period');
+    assert.equal(contributed.rows.length, 8, 'every one renders');
+    assert.deepEqual(contributed.notes, [], 'with nothing cut and no note');
   });
 
   test(`[${build.name}] the membership list names the memberships past the query's page`, () => {
@@ -144,16 +158,15 @@ for (const build of BUILDS) {
     assert.equal(textOf(notes[0].inner), 'and 2 more');
   });
 
-  test(`[${build.name}] the home contributed list separates the API's cut from its own`, () => {
+  test(`[${build.name}] the home contributed list renders every repository of the period`, () => {
     const {rows, notes, total} = truncationSurfaces(
       section(build.dir, 'index.html', 'contributed'),
       'github-profile__contributed',
       'github-profile__repo',
       'contributed',
     );
-    assert.equal(total, 20);
-    assert.equal(rows.length, 9, 'nine canned nodes, under the default cap of 12');
-    assert.equal(notes.length, 1);
-    assert.equal(attrValue(notes[0].openTag, 'data-raw'), '11');
+    assert.equal(total, 8);
+    assert.equal(rows.length, 8, 'eight repositories, under the default cap of 12');
+    assert.deepEqual(notes, [], 'nothing was cut');
   });
 }

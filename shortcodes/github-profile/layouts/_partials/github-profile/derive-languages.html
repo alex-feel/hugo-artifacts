@@ -4,25 +4,25 @@
   repository nodes the row reads).
 
   Context expectations:
-  - .raw (dict)          Return value of github-profile/fetch.html. Reads
-                         .raw.user.repositories (owned, non-fork),
-                         .raw.user.codeContributedTo (worked-in members and
-                         their default-branch totals), .raw.authorship and
-                         .raw.authorshipOk (the per-repository numerators).
-  - .lists (dict)        The by-repository lists from
-                         github-profile/derive-period.html; only .lists.commit
-                         is read, as the fallback numerator source.
+  - .user (map)          .raw.user of github-profile/fetch.html; reads
+                         repositories (owned, non-fork).
+  - .code (dict)         .raw.code of github-profile/fetch.html: the worked-in
+                         repositories' language bytes and denominators.
+  - .commits (dict)      The return value of github-profile/derive-commits.html.
   - .languageScope (string) "owned" or "worked-in", already normalized by
                          github-profile/derive.html.
+  - .login (string)      The person's own login.
 
   Returns a dict:
   - languages (slice)    At most eight (dict "name" "pct" "bytes"), largest
                          first; pct is a one-decimal string.
+  - languagesAvailable (bool) The row can be shown: always under "owned";
+                         under "worked-in" only when the commit counts and the
+                         worked-in request are complete.
   - ownedStars (int)     stargazerCount summed over the owned repositories.
 */}}
 
-{{- $user := .raw.user -}}
-{{- $raw := .raw -}}
+{{- $user := .user -}}
 {{- $languageScope := .languageScope -}}
 
 {{/* The set of repositories this row measures is the languageScope
@@ -42,61 +42,42 @@
 
      So "owned" is the default, and it is what the section's "by code volume"
      label claims: whole-repository bytes, whole weight, over the person's
-     own non-fork repositories. "worked-in" widens the set to repositories
-     the person has actually written code in -- codeContributedTo, which the
-     query narrows to COMMIT and PULL_REQUEST, so an issue-only or
-     review-only repository is absent from it entirely -- and the section
-     relabels itself to say which set is in play.
+     own non-fork repositories. "worked-in" widens the set to the
+     repositories the person does not own and has own commits in, in the
+     period -- the same commits the headline counts, so a repository entered
+     by an issue or a review alone is absent -- and the section relabels
+     itself and states the period.
 
      Narrowing WHICH repositories enter the sum does not bound their WEIGHT,
      and repository-sized weight is the distortion: a 23 MB Go project
-     entered by three unmerged pull requests once published a 64% Go row for
-     someone who had never written Go. So every contributed repository's
-     bytes are scaled by an authorship ratio f = min(mine/all, 1), where
-     "all" is the default branch's total commit count (fetched in the
-     snapshot) and "mine" is the person's own commits on it (the authorship
-     query, matched by the account's global node ID). GraphQL still exposes
-     no per-LANGUAGE authorship -- this is a per-REPOSITORY ratio, the
-     closest purchasable stand-in -- and it measures the default branch, so
-     an unmerged pull request enrolls a repository but weighs zero until it
-     lands, exactly as the byte counts it scales describe only landed code.
+     entered by three pull requests once published a 64% Go row for someone
+     who had never written Go. So every member's bytes are scaled by
+     f = min(own / denominator, 1), where "own" is the person's own commits
+     in the repository in the period and the denominator is the repository's
+     default-branch commits by anyone over the same period. GraphQL exposes no
+     per-LANGUAGE authorship -- this is a per-REPOSITORY ratio, the closest
+     purchasable stand-in. A member with no usable denominator (an empty
+     default branch) is EXCLUDED, never summed unweighted, because that would
+     republish the distortion the ratio exists to remove; and when the commit
+     counts or the worked-in request are incomplete the row is not shown at
+     all, because a row built another way would claim a weighting it does not
+     have. Owned repositories keep weight 1: ownership is the documented basis
+     of the "by code volume" claim.
 
-     Two caveats are part of the design rather than discovered later. The
-     history author filter matches only commits whose author email is linked
-     to the account, so squash reattribution or an unlinked email undercounts
-     "mine"; and when the authorship query degrades, the numerator falls
-     back to the snapshot's contribution-window commit count for that
-     repository (the same unit, a rolling year instead of all time). A
-     repository with no usable ratio at all -- no denominator, or no
-     numerator from either source -- is EXCLUDED from the row, the same
-     skip-not-guess treatment restricted repositories get, because summing it
-     unweighted would republish the distortion this ratio exists to remove.
-     Owned repositories keep weight 1: ownership is the documented basis of
-     the "by code volume" claim, and scaling it would change every consumer's
-     default row on an undercount-prone signal. */}}
+     Connection node lists have NULLABLE items, and GitHub nulls individual
+     nodes the token cannot see, so every range over a raw node list skips
+     non-map items; the languages EDGE list needs no such guard, because a
+     null edge yields size 0 and an empty name, which the name-and-size filter
+     drops. */}}
 {{- $langBytes := dict -}}
 {{- $ownedNodes := slice -}}
-{{- $ownedStars := 0 -}}
 {{- with index $user "repositories" -}}
   {{- $ownedNodes = index . "nodes" | default (slice) -}}
 {{- end -}}
-{{- $codeNodes := slice -}}
-{{- with index $user "codeContributedTo" -}}
-  {{- $codeNodes = index . "nodes" | default (slice) -}}
-{{- end -}}
-{{/* Connection node lists ([Repository], [Organization], [PinnableItem],
-     [SocialAccount]) have NULLABLE items in the schema, and GitHub nulls
-     individual nodes the token cannot see (organization policy or SAML
-     restrictions). Indexing a nil entry yields an empty value rather than
-     erroring, so an unguarded range does not fail the build -- it appends
-     a phantom entry whose every field is empty, which renders as an
-     organization chip with no label pointing at the bare profile root, or
-     a social link with an empty href. Every range over a raw node list
-     therefore skips non-map items. The languages EDGE list needs no such
-     guard: a null edge yields size 0 and an empty name, which the
-     existing name-and-size filter below already drops. */}}
+{{- $ownedStars := 0 -}}
 {{- range $ownedNodes -}}
   {{- if reflect.IsMap . -}}
+    {{- $ownedStars = add $ownedStars (partial "github-profile/to-int.html" (index . "stargazerCount")) -}}
     {{- with index . "languages" -}}
       {{- range index . "edges" | default (slice) -}}
         {{- $size := partial "github-profile/to-int.html" (index . "size") -}}
@@ -111,78 +92,22 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
+
+{{- $languagesAvailable := true -}}
 {{- if eq $languageScope "worked-in" -}}
-  {{/* Contribution-window commit counts, keyed by repository: the fallback
-       numerator when the authorship query degraded or nulled a repository.
-       The list itself can be absent -- an organization policy withholds the
-       whole byRepo block -- and absence is not an empty measurement: with no
-       list there is no fallback numerator, and a repository the authorship
-       map also misses is excluded below rather than guessed at. A repository
-       missing FROM a present list measurably had zero commit contributions
-       in the window -- a usable zero -- UNLESS the list sits at the API's
-       100-repository ceiling, where absence can mean truncation instead of
-       zero; a repository missing from a full list is therefore excluded
-       rather than zeroed, because a truncated-out repository is exactly the
-       kind whose genuine authorship a guessed zero would erase. */}}
-  {{- $windowCommitList := index .lists "commit" -}}
-  {{- $hasWindowCommits := reflect.IsSlice $windowCommitList -}}
-  {{- $windowCommits := dict -}}
-  {{- if $hasWindowCommits -}}
-    {{- range $windowCommitList -}}
-      {{- if reflect.IsMap . -}}
-        {{- $repoName := "" -}}
-        {{- with index . "repository" -}}
-          {{- $repoName = printf "%v" (or (index . "nameWithOwner") "") -}}
-        {{- end -}}
-        {{- $count := 0 -}}
-        {{- with index . "contributions" -}}
-          {{- $count = partial "github-profile/to-int.html" (index . "totalCount") -}}
-        {{- end -}}
-        {{- if $repoName -}}
-          {{- $windowCommits = merge $windowCommits (dict $repoName $count) -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $authorship := dict -}}
-  {{- with index $raw "authorship" -}}
-    {{- $authorship = . -}}
-  {{- end -}}
-  {{- $authorshipOk := eq (printf "%v" (index $raw "authorshipOk")) "true" -}}
-  {{- range $codeNodes -}}
-    {{- if reflect.IsMap . -}}
-      {{- $repoName := printf "%v" (or (index . "nameWithOwner") "") -}}
-      {{- $allCommits := 0 -}}
-      {{- with index . "defaultBranchRef" -}}
-        {{- with index . "target" -}}
-          {{- with index . "all" -}}
-            {{- $allCommits = partial "github-profile/to-int.html" (index . "totalCount") -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-      {{/* isset rather than with, because a resolved "mine" of 0 is a real
-           measurement (unmerged pull requests enroll a repository whose
-           default branch carries none of the person's commits) and with
-           would misread it as absent. */}}
-      {{- $mine := -1 -}}
-      {{- if and $authorshipOk (isset $authorship $repoName) -}}
-        {{- $mine = partial "github-profile/to-int.html" (index $authorship $repoName) -}}
-      {{- else if and $repoName $hasWindowCommits -}}
-        {{- if isset $windowCommits $repoName -}}
-          {{- $mine = index $windowCommits $repoName -}}
-        {{- else if lt (len $windowCommitList) 100 -}}
-          {{- $mine = 0 -}}
-        {{- end -}}
-      {{- end -}}
-      {{- if and (gt $allCommits 0) (ge $mine 0) -}}
-        {{/* min caps the ratio at 1: the numerator and denominator are
-             measured by different mechanisms over different windows, so a
-             default-branch change, rewritten history, or squash-merge
-             reattribution can leave a window count above the branch's
-             current total without either number being wrong. */}}
-        {{- $f := math.Min 1.0 (math.Div (float $mine) (float $allCommits)) -}}
-        {{- with index . "languages" -}}
-          {{- range index . "edges" | default (slice) -}}
+  {{- $languagesAvailable = and .commits.available .code.requested .code.ok -}}
+  {{- if $languagesAvailable -}}
+    {{- range $repo, $own := .commits.perRepo -}}
+      {{- $member := index $.code.repos $repo -}}
+      {{- if and (gt $own 0) (ne (index (split $repo "/") 0) $.login) (reflect.IsMap $member) -}}
+        {{- $denominator := index $member "denominator" | default 0 -}}
+        {{- if gt $denominator 0 -}}
+          {{/* min caps the ratio at 1: the two counts come from different
+               requests, so a default-branch change or rewritten history can
+               leave the person's count above the branch's without either
+               number being wrong. */}}
+          {{- $f := math.Min 1.0 (math.Div (float $own) (float $denominator)) -}}
+          {{- range index $member "languages" | default (slice) -}}
             {{- $size := partial "github-profile/to-int.html" (index . "size") -}}
             {{- $langName := "" -}}
             {{- with index . "node" -}}
@@ -196,11 +121,8 @@
         {{- end -}}
       {{- end -}}
     {{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- range $ownedNodes -}}
-  {{- if reflect.IsMap . -}}
-    {{- $ownedStars = add $ownedStars (partial "github-profile/to-int.html" (index . "stargazerCount")) -}}
+  {{- else -}}
+    {{- $langBytes = dict -}}
   {{- end -}}
 {{- end -}}
 {{- $langTotal := 0 -}}
@@ -244,4 +166,4 @@
   {{- end -}}
 {{- end -}}
 
-{{- return (dict "languages" $languages "ownedStars" $ownedStars) -}}
+{{- return (dict "languages" $languages "languagesAvailable" $languagesAvailable "ownedStars" $ownedStars) -}}

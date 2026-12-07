@@ -1,6 +1,6 @@
 {{/*
-  Runs one GitHub API request through the module's retry loop and returns the
-  last attempt's result. Every request the module sends to the API goes
+  Runs one GitHub GraphQL request through the module's retry loop and returns
+  the last attempt's result. Every request the module sends to the API goes
   through here; the avatar copies of avatar="fetch" do not (see avatar.html).
 
   The machinery is identical to the sibling shortcodes/github-repo module
@@ -21,12 +21,20 @@
   the card, so the caller writes the warning.
 
   Context expectations:
-  - .kind (string)       The request kind, named in the cache key:
-                         "snapshot", "years", "merged-prs" or "authorship".
-  - .url (string)        Full URL of the request.
-  - .method (string)     "post" for the GraphQL endpoint, "GET" for REST.
-  - .body (string)       The JSON request body of a POST; empty for a GET.
+  - .kind (string)       The request kind, named in the cache key
+                         ("snapshot", "year-totals", "year-lists",
+                         "pull-requests", "pull-request-commits", "history",
+                         "code-repositories").
+  - .body (string)       The JSON request body.
   - .user (string)       The login the request is about, named in the key.
+  - .day (string)        The build day (github-profile/build-day.html), named
+                         in the key, so every cached response refreshes once
+                         per UTC day: a request whose body never changes -- a
+                         past year's page, a commit page addressed by number --
+                         would otherwise be served from Hugo's cache for as long
+                         as the site's getresource maxAge allows, which is
+                         forever by default, and a pull request merged since
+                         would keep counting as open.
   - .token (string)      The resolved HUGO_GITHUB_TOKEN value.
   - .tokenFp (string)    A short digest of the token, named in the key.
 
@@ -62,14 +70,14 @@
      github-repo sibling when both are imported. */}}
 {{- $hostDownKey := "github-profile:host-down:api.github.com" -}}
 
-{{/* The cache key carries a digest of the request body (or of the URL for a
-     GET), because the "key" option REPLACES Hugo's URL+options hash
-     entirely: without the digest, a module update that changes the query
-     shape would keep reading the old-shape cached envelope until the
-     consumer's cache expires. The token fingerprint does the same for a
-     token change, since a GraphQL rejection is a 200 envelope that Hugo's
-     response cache stores as a success. */}}
-{{- $digest := substr (md5 ($ctx.body | default $ctx.url)) 0 8 -}}
+{{/* The cache key carries a digest of the request body, because the "key"
+     option REPLACES Hugo's URL+options hash entirely: without the digest,
+     every request of one kind would share a key, and a module update that
+     changes the query shape would keep reading the old-shape cached
+     envelope until the consumer's cache expires. The token fingerprint does
+     the same for a token change, since a GraphQL rejection is a 200 envelope
+     that Hugo's response cache stores as a success. */}}
+{{- $digest := substr (md5 $ctx.body) 0 8 -}}
 
 {{- $result := dict
   "ok" false
@@ -102,11 +110,11 @@
     {{- else if and (gt $attempt 1) (eq $result.errorClass "secondary-rate-limit") (gt (mul $result.waitHintSeconds 1000) $remainingMs) -}}
       {{/* Secondary rate-limit reset window exceeds remaining budget. */}}
     {{- else -}}
-      {{- $cacheKey := printf "github-profile:%s:%s:%s:%s:attempt%d" $ctx.user $ctx.kind $ctx.tokenFp $digest $attempt -}}
+      {{- $cacheKey := printf "github-profile:%s:%s:%s:%s:%s:attempt%d" $ctx.user $ctx.kind $ctx.day $ctx.tokenFp $digest $attempt -}}
       {{- $result = partial "github-profile/fetch-once.html" (dict
-        "url" $ctx.url
-        "method" ($ctx.method | default "GET")
-        "body" ($ctx.body | default "")
+        "url" "https://api.github.com/graphql"
+        "method" "post"
+        "body" $ctx.body
         "cacheKey" $cacheKey
         "token" $ctx.token
         "timeout" $perAttemptTimeout
